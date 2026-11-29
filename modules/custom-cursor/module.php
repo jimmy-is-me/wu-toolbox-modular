@@ -9,9 +9,9 @@ const WUTM_CUSTOM_CURSOR_OPTION = 'wutm_custom_cursor_options';
 
 function wutm_custom_cursor_defaults(): array {
     return [
-        'ring_color'  => '#78807c',
-        'dot_color'   => '#4fa567',
-        'hover_color' => '#3a7a4f',
+        'ring_color'  => '#b7ab98',
+        'dot_color'   => '#b7ab98',
+        'hover_color' => '#eb5939',
     ];
 }
 
@@ -28,15 +28,6 @@ function wutm_custom_cursor_sanitize($input): array {
         $clean[$key] = sanitize_hex_color($input[$key] ?? '') ?: $defaults[$key];
     }
     return $clean;
-}
-
-function wutm_custom_cursor_rgb(string $hex): string {
-    $hex = ltrim($hex, '#');
-    if (strlen($hex) === 3) {
-        $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
-    }
-    if (!preg_match('/^[0-9a-f]{6}$/i', $hex)) return '79,165,103';
-    return hexdec(substr($hex, 0, 2)) . ',' . hexdec(substr($hex, 2, 2)) . ',' . hexdec(substr($hex, 4, 2));
 }
 
 add_action('admin_init', function (): void {
@@ -61,6 +52,8 @@ add_action('admin_menu', function (): void {
 function wutm_custom_cursor_settings_page(): void {
     if (!current_user_can('manage_options')) return;
     $options = wutm_custom_cursor_options();
+    wp_enqueue_script('wutm-custom-cursor', WUTM_URL . 'assets/js/custom-cursor.js', [], WUTM_VERSION, true);
+    wutm_custom_cursor_styles(true);
     ?>
     <div class="wrap wutm-module-wrap">
         <h1>自訂網站鼠標</h1>
@@ -72,7 +65,6 @@ function wutm_custom_cursor_settings_page(): void {
                 <section class="wutm-cursor-preview" aria-label="鼠標即時預覽" tabindex="0">
                     <p>即時預覽 · 移動滑鼠查看，顏色調整不需先儲存</p>
                     <button type="button" class="button">試試互動效果</button>
-                    <span class="wutm-preview-pointer" aria-hidden="true"><i></i><b></b></span>
                 </section>
                 <table class="form-table" role="presentation">
                     <tr>
@@ -81,7 +73,7 @@ function wutm_custom_cursor_settings_page(): void {
                     </tr>
                     <tr>
                         <th scope="row"><label for="wutm-cursor-dot">中心點顏色</label></th>
-                        <td><input id="wutm-cursor-dot" type="color" name="<?php echo esc_attr(WUTM_CUSTOM_CURSOR_OPTION); ?>[dot_color]" value="<?php echo esc_attr($options['dot_color']); ?>"> <code><?php echo esc_html($options['dot_color']); ?></code><p class="description">一般狀態的中心圓點與柔光顏色。</p></td>
+                        <td><input id="wutm-cursor-dot" type="color" name="<?php echo esc_attr(WUTM_CUSTOM_CURSOR_OPTION); ?>[dot_color]" value="<?php echo esc_attr($options['dot_color']); ?>"> <code><?php echo esc_html($options['dot_color']); ?></code><p class="description">一般狀態的中心圓點顏色。</p></td>
                     </tr>
                     <tr>
                         <th scope="row"><label for="wutm-cursor-hover">互動顏色</label></th>
@@ -95,35 +87,35 @@ function wutm_custom_cursor_settings_page(): void {
     <?php
 }
 
-// Load in the document head so pointer tracking is ready before heavy page assets finish.
-add_action('wp_head', function (): void {
-    if (is_admin()) return;
+// Both instances use the same rules. The admin instance only owns its preview.
+function wutm_custom_cursor_styles(bool $preview = false): void {
     $options = wutm_custom_cursor_options();
-    $ring = $options['ring_color'];
-    $dot = $options['dot_color'];
-    $hover = $options['hover_color'];
-    $dot_rgb = wutm_custom_cursor_rgb($dot);
-    $hover_rgb = wutm_custom_cursor_rgb($hover);
     ?>
-    <style id="wutm-minimal-cursor-css">
+    <style id="wutm-minimal-cursor-css"<?php if ($preview) echo ' data-preview'; ?>>
     @media (hover:hover) and (pointer:fine){
-        html.wutm-cursor-enabled,html.wutm-cursor-enabled body,html.wutm-cursor-enabled body *{cursor:none!important}
-        html.wutm-cursor-enabled input[type="text"],html.wutm-cursor-enabled input[type="email"],html.wutm-cursor-enabled input[type="url"],html.wutm-cursor-enabled input[type="tel"],html.wutm-cursor-enabled input[type="number"],html.wutm-cursor-enabled input[type="password"],html.wutm-cursor-enabled input[type="search"],html.wutm-cursor-enabled textarea,html.wutm-cursor-enabled select,html.wutm-cursor-enabled [contenteditable="true"]{cursor:text!important}
-        #wutm-minimal-cursor{position:fixed;z-index:2147483646;top:0;left:0;width:28px;height:28px;pointer-events:none;opacity:0;transform:translate3d(-100px,-100px,0) translate(-50%,-50%);will-change:transform;contain:layout style;margin:0;padding:0;border:0;background:transparent;overflow:visible;box-sizing:border-box}
-        html.wutm-cursor-visible #wutm-minimal-cursor{opacity:1}
+        html.wutm-cursor-enabled,html.wutm-cursor-enabled body,html.wutm-cursor-enabled body *,
+        .wutm-cursor-preview.wutm-cursor-enabled,.wutm-cursor-preview.wutm-cursor-enabled *{cursor:none!important}
+        <?php echo $preview ? '.wutm-cursor-preview' : '#wutm-minimal-cursor'; ?>{
+            --cursor-ring:<?php echo esc_attr($options['ring_color']); ?>;
+            --cursor-dot:<?php echo esc_attr($options['dot_color']); ?>;
+            --cursor-hover:<?php echo esc_attr($options['hover_color']); ?>;
+        }
+        #wutm-minimal-cursor{position:fixed;inset:0 auto auto 0;width:0;height:0;pointer-events:none;opacity:0;contain:layout style;margin:0;padding:0;border:0;background:transparent;overflow:visible}
+        .wutm-cursor-visible #wutm-minimal-cursor:popover-open{opacity:1}
         #wutm-minimal-cursor::backdrop{display:none}
-        .wutm-cursor-ring{position:absolute;top:50%;left:50%;width:26px;height:26px;border:1px solid <?php echo esc_attr($ring); ?>;border-radius:50%;background:rgba(255,255,255,.04);transform:translate(-50%,-50%);box-shadow:0 1px 3px rgba(23,27,25,.05);transition:width .16s cubic-bezier(.22,1,.36,1),height .16s cubic-bezier(.22,1,.36,1),border-color .16s ease,background .16s ease,box-shadow .16s ease}
-        .wutm-cursor-dot{position:absolute;top:50%;left:50%;width:5px;height:5px;border-radius:50%;background:<?php echo esc_attr($dot); ?>;transform:translate(-50%,-50%);box-shadow:0 0 0 4px rgba(<?php echo esc_attr($dot_rgb); ?>,.10);transition:width .14s cubic-bezier(.22,1,.36,1),height .14s cubic-bezier(.22,1,.36,1),background .14s ease,box-shadow .14s ease}
-        html.wutm-cursor-hover .wutm-cursor-ring{width:44px;height:44px;border-color:<?php echo esc_attr($hover); ?>;background:rgba(<?php echo esc_attr($hover_rgb); ?>,.06);box-shadow:0 0 0 6px rgba(<?php echo esc_attr($hover_rgb); ?>,.06),0 2px 10px rgba(23,27,25,.06)}
-        html.wutm-cursor-hover .wutm-cursor-dot{width:10px;height:10px;background:<?php echo esc_attr($hover); ?>;box-shadow:0 0 0 6px rgba(<?php echo esc_attr($hover_rgb); ?>,.12)}
-        html.wutm-cursor-down .wutm-cursor-ring{transform:translate(-50%,-50%) scale(.85)}
-        html.wutm-cursor-down .wutm-cursor-dot{transform:translate(-50%,-50%) scale(.8)}
-        html.wutm-cursor-text #wutm-minimal-cursor{opacity:0}
+        #wutm-minimal-cursor>i{position:absolute;top:0;left:0;display:block;box-sizing:border-box;border-radius:50%;pointer-events:none}
+        #wutm-minimal-cursor .wutm-cursor-ring{width:40px;height:40px;border:1px solid var(--cursor-ring);background:transparent;transition:width 450ms cubic-bezier(.16,1,.3,1),height 450ms cubic-bezier(.16,1,.3,1),border-color 450ms cubic-bezier(.16,1,.3,1),background-color 450ms cubic-bezier(.16,1,.3,1)}
+        #wutm-minimal-cursor .wutm-cursor-dot{width:8px;height:8px;background:var(--cursor-dot);transition:background-color 450ms cubic-bezier(.16,1,.3,1)}
+        #wutm-minimal-cursor.wutm-cursor-hover .wutm-cursor-ring{width:68px;height:68px;border-color:var(--cursor-hover);background-color:color-mix(in srgb,var(--cursor-hover) 6%,transparent)}
+        #wutm-minimal-cursor.wutm-cursor-hover .wutm-cursor-dot{background:var(--cursor-hover)}
     }
-    @media (prefers-reduced-motion:reduce){.wutm-cursor-ring,.wutm-cursor-dot{transition:none!important}}
+    @media (prefers-reduced-motion:reduce){#wutm-minimal-cursor>i{transition:none!important}}
     </style>
-
     <?php
+}
+
+add_action('wp_head', function (): void {
+    if (!is_admin()) wutm_custom_cursor_styles();
 }, 1);
 add_action('wp_enqueue_scripts', function (): void {
     if (!is_admin()) wp_enqueue_script('wutm-custom-cursor', WUTM_URL . 'assets/js/custom-cursor.js', [], WUTM_VERSION, true);

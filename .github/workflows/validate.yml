@@ -285,6 +285,7 @@ jobs:
           export WUTM_TEST_CHROME="$(node -p "require('playwright').chromium.executablePath()")"
           node tests/member-loyalty-center-ui.js
           node tests/admin-design-ui.js
+          WUTM_QA_BROWSER="$WUTM_TEST_CHROME" node tests/interface-browser.js
           node tests/admin-components-ui.js
           node tests/toolbox-visibility-ui.js
           node tests/v390-widget-ui.js
