@@ -98,5 +98,8 @@ if (($argv[1] ?? 'policy') === 'policy') {
 }
 echo '<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#f0f0f1;font:14px system-ui}#wpadminbar{position:fixed;top:0;left:0;right:0;height:32px;background:#1d2327;color:#fff;z-index:20;padding:0 14px;box-sizing:border-box}#adminmenu{position:fixed;top:32px;left:0;bottom:0;width:160px;background:#1d2327;color:#fff;padding-top:20px}#adminmenu p{padding:10px}#wpbody-content{margin:32px 0 0 180px}.notice{padding:10px;background:white;border-left:4px solid orange}.screen-reader-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.form-table th{text-align:left}button,input{font:inherit}.button{cursor:pointer}.nav-tab{padding:8px}a{color:#2271b1}@media(max-width:782px){#adminmenu{display:none}#wpbody-content{margin-left:10px}#wpadminbar{height:46px}#wpbody-content{margin-top:46px}}</style><link rel="stylesheet" href="/assets/css/admin.css"><body class="wutm-admin-screen"><div id="wpadminbar">WordPress　 /　WUMETAX</div><aside id="adminmenu"><p>控制台</p><p>文章</p><p>媒體</p><p>頁面</p><p>WooCommerce</p><p>WU Toolbox</p></aside><main id="wpbody-content">';
 if ($argv[1] === 'shared') $GLOBALS['fixture_user'] = 2;
-if (in_array($argv[1], ['dashboard','shared'], true)) wutm_render_admin_page(); else wutm_custom_cursor_settings_page();
+if (in_array($argv[1], ['dashboard','shared'], true)) wutm_render_admin_page(); else {
+    wutm_custom_cursor_settings_page();
+    echo '<script defer src="/assets/js/custom-cursor.js"></script>';
+}
 echo '</main><link rel="stylesheet" href="/assets/css/admin-components.css"><script>var ajaxurl="/wp-admin/admin-ajax.php";</script><script src="/assets/js/admin-design.js"></script></body></html>';

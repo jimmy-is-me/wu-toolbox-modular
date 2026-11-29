@@ -51,11 +51,38 @@ const html = mode => execFileSync(process.env.PHP_BINARY || 'php', ['tests/inter
     async function position(x,y) {
       await page.mouse.move(x,y);
       await page.waitForTimeout(40);
-      const rect=await page.locator('#wutm-minimal-cursor').boundingBox();
+      const rect=await page.locator('.wutm-cursor-dot').boundingBox();
       assert.ok(Math.abs(rect.x+rect.width/2-x)<1 && Math.abs(rect.y+rect.height/2-y)<1,JSON.stringify({rect,x,y}));
       assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('wutm-cursor-visible')),true);
     }
     await position(600,450);
+    const center = async selector => {
+      const r = await page.locator(selector).boundingBox();
+      return [r.x+r.width/2,r.y+r.height/2];
+    };
+    assert.deepEqual(await center('.wutm-cursor-ring'),[600,450],'Both elements enter at the mouse position');
+    const snap = await page.evaluate(()=>{
+      const dispatch=(x,y)=>document.body.dispatchEvent(new PointerEvent('pointermove',{pointerType:'mouse',clientX:x,clientY:y,bubbles:true}));
+      dispatch(850,480);
+      dispatch(500,350);
+      return ['.wutm-cursor-dot','.wutm-cursor-ring'].map(selector=>document.querySelector(selector).getBoundingClientRect().x);
+    });
+    assert.deepEqual(snap,[496,580],'Dot reacts immediately while the ring remains independent');
+    await page.waitForFunction(()=>Math.abs(document.querySelector('.wutm-cursor-ring').getBoundingClientRect().left-480)<0.15);
+    await page.evaluate(()=>{
+      const button=document.createElement('button');
+      button.id='late-cursor-button';
+      button.textContent='Dynamic';
+      document.querySelector('main').prepend(button);
+    });
+    await page.locator('#late-cursor-button').hover();
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('.wutm-cursor-ring')).width==='68px');
+    assert.equal(await page.locator('.wutm-cursor-dot').evaluate(e=>getComputedStyle(e).width),'8px');
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await position(600,450);
+    assert.deepEqual(await center('.wutm-cursor-ring'),[600,450]);
+    assert.equal(await page.locator('.wutm-cursor-ring').evaluate(e=>getComputedStyle(e).transitionDuration),'0s');
+    await page.emulateMedia({reducedMotion:'no-preference'});
     await page.evaluate(()=>{document.body.style.transform='translate(60px,35px) scale(.9)';document.documentElement.style.transform='translate(12px,8px)';});
     await position(640,460);
     await page.evaluate(()=>{document.documentElement.style.transform='';document.body.style.transform='';document.documentElement.style.zoom='1.2';});
@@ -73,12 +100,19 @@ const html = mode => execFileSync(process.env.PHP_BINARY || 'php', ['tests/inter
     await position(620,410);
     await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
     assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('wutm-cursor-enabled')),false);
-    await page.evaluate(()=>{
+    const requested = await page.evaluate(()=>{
       window.framesRequested=0;const raf=window.requestAnimationFrame;window.requestAnimationFrame=function(fn){framesRequested++;return raf(fn);};
       for(let i=0;i<100;i++)document.body.dispatchEvent(new PointerEvent('pointermove',{pointerType:'mouse',clientX:500+i,clientY:300,bubbles:true}));
+      return window.framesRequested;
     });
-    assert.equal(await page.evaluate(()=>framesRequested),1,'100 pointer events schedule one animation frame');
+    assert.equal(requested,1,'100 pointer events schedule one animation frame');
     await page.waitForTimeout(40);
+    const unsupported = await browser.newPage();
+    await unsupported.addInitScript(() => { HTMLElement.prototype.showPopover = undefined; });
+    await unsupported.goto(origin+'/cursor/');
+    await unsupported.mouse.move(550,300);
+    assert.equal(await unsupported.locator('#wutm-minimal-cursor').count(),0,'A browser without popover keeps the native cursor');
+    await unsupported.close();
     await page.goto(origin+'/transition/');
     const shows=[];
     page.on('console',message=>{if(message.text().startsWith('SHOW:'))shows.push(message.text());});
@@ -93,7 +127,13 @@ const html = mode => execFileSync(process.env.PHP_BINARY || 'php', ['tests/inter
     assert.ok(shows.includes('SHOW:/transition/'),'Only slow navigation shows the departing loader');
     assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('wupt-show')),false,'Arrival has no mandatory hold');
     for(const id of ['cancel','anchor','ajax']){
-      await page.goto(origin+'/transition/');await page.evaluate(id=>document.querySelector('#'+id).click(),id);await page.waitForTimeout(300);
+      const unsupported = await browser.newPage();
+    await unsupported.addInitScript(() => { HTMLElement.prototype.showPopover = undefined; });
+    await unsupported.goto(origin+'/cursor/');
+    await unsupported.mouse.move(550,300);
+    assert.equal(await unsupported.locator('#wutm-minimal-cursor').count(),0,'A browser without popover keeps the native cursor');
+    await unsupported.close();
+    await page.goto(origin+'/transition/');await page.evaluate(id=>document.querySelector('#'+id).click(),id);await page.waitForTimeout(300);
       assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('wupt-show')),false,id+' skipped');
     }
     await page.emulateMedia({reducedMotion:'reduce'});
