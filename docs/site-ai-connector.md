@@ -156,3 +156,7 @@ ACF、Pods 及原生 Post Meta 由維護者依型別和權限註冊適配器。�
 | MCP | TypeScript SDK 實測握手與工具呼叫，HTTP 實測 2026-07-28 探索及標頭與訊息比對 |
 | 內容與媒體 | 驗證文章、頁面、多種 CPT、實際 Lab 外掛欄位、SEO Core、FAQ、上傳連結、精選圖片、人工確認發佈與操作紀錄。另測試公開 HTTPS 圖片匯入，在 ACF 和 Pods 啟用時驗證 ACF 未綁定欄位提示 |
 | ChatGPT 帳號及正式環境 | 尚待原生 ChatGPT 建立私人連線、平台提供的圖片交付及正式站代理規則驗證 |
+
+## v4.4.2 FAQ 前台
+
+FAQ API 與 Change Set 欄位不變。已審核的問答在單篇前台以可鍵盤操作的手風琴呈現，並依相同資料輸出 FAQPage。舊問答不需重新匯入，詳見 [FAQ 與文章目錄](FAQ-TOC-4.4.2.md)。

@@ -230,28 +230,23 @@ function wu_generate_toc(string $content): string {
 
     if (empty($toc_items)) return $content;
 
-    $toc_html  = '<div class="wu-toc-container">';
-    $toc_html .= '<div class="wu-toc-title">';
-    $toc_html .= '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">'
-               . '<line x1="8" y1="6"  x2="21" y2="6" />'
-               . '<line x1="8" y1="12" x2="21" y2="12"/>'
-               . '<line x1="8" y1="18" x2="21" y2="18"/>'
-               . '<circle cx="3" cy="6"  r="0.5" fill="currentColor"/>'
-               . '<circle cx="3" cy="12" r="0.5" fill="currentColor"/>'
-               . '<circle cx="3" cy="18" r="0.5" fill="currentColor"/>'
-               . '</svg> 目錄';
-    $toc_html .= '</div><nav class="wu-toc-nav" aria-label="文章目錄">';
-
-    foreach ($toc_items as $item) {
-        $depth     = max(0, (int) $item['level'] - 2);
-        $toc_html .= '<div class="wu-toc-item" style="--wu-toc-depth:' . $depth . ';">';
-        $toc_html .= '<a href="#' . esc_attr($item['id']) . '" class="wu-toc-link">';
-        $toc_html .= '<span class="wu-toc-num">' . esc_html($item['number']) . '</span>';
-        $toc_html .= '<span class="wu-toc-text">' . esc_html($item['text']) . '</span>';
-        $toc_html .= '</a></div>';
-    }
-
-    $toc_html .= '</nav></div>';
+    $toc_id = wp_unique_id( 'wu-toc-' );
+    $render = function ( $items ) use ( &$render, $toc_id ) {
+        $html = '';
+        for ( $i = 0, $count = count( $items ); $i < $count; $i++ ) {
+            $item = $items[$i];
+            $children = [];
+            while ( $i + 1 < $count && $items[$i + 1]['level'] > $item['level'] ) $children[] = $items[++$i];
+            $child_id = wp_unique_id( $toc_id . '-children-' );
+            $html .= '<div class="wu-toc-group"><div class="wu-toc-row"><a href="#' . esc_attr( $item['id'] ) . '" class="wu-toc-link"><span class="wu-toc-num">' . esc_html( $item['number'] ) . '</span><span class="wu-toc-text">' . esc_html( $item['text'] ) . '</span></a>';
+            if ( $children ) $html .= '<button type="button" class="wu-toc-toggle" aria-expanded="true" aria-controls="' . esc_attr( $child_id ) . '" aria-label="' . esc_attr( $item['text'] . '：展開或收合子章節' ) . '" hidden><span aria-hidden="true"></span></button>';
+            $html .= '</div>';
+            if ( $children ) $html .= '<div class="wu-toc-children" id="' . esc_attr( $child_id ) . '"><div>' . $render( $children ) . '</div></div>';
+            $html .= '</div>';
+        }
+        return $html;
+    };
+    $toc_html = '<nav class="wu-toc-container" aria-label="文章目錄" data-scroll-offset="' . (int) $opts['toc_offset'] . '"><div class="wu-toc-header"><div class="wu-toc-title">目錄 <span class="wu-toc-count">' . count( $toc_items ) . ' 個標題</span></div><div class="wu-toc-actions" role="group" aria-label="子章節操作" hidden><button type="button" data-toc-action="expand">全部展開</button><button type="button" data-toc-action="collapse">收合子項目</button></div></div><div class="wu-toc-nav">' . $render( $toc_items ) . '</div></nav>';
 
     preg_match('/<h[2-6][\s>]/i', $content, $first_match, PREG_OFFSET_CAPTURE);
     if (!empty($first_match)) {
@@ -264,83 +259,11 @@ function wu_generate_toc(string $content): string {
 }
 add_filter('the_content', 'wu_generate_toc', 5);
 
-// TOC 前端腳本與樣式
-add_action('wp_footer', function(): void {
-    if (!is_singular('post')) return;
-    $opts = wu_post_opts();
-    if (!$opts['toc_enable']) return;
-    $offset = $opts['toc_offset'];
-    ?>
-    <style>
-    .wu-toc-container {
-        width: 100%; margin: 2em 0; padding: 1.2em 1.8em;
-        background: #f8f9fa; border: 1px solid #ddd;
-        border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,.06);
-        box-sizing: border-box;
-    }
-    .wu-toc-title {
-        font-size: 1.1em; font-weight: 700; margin-bottom: .9em;
-        color: #1d2327; display: flex; align-items: center; gap: .5em;
-    }
-    .wu-toc-nav { line-height: 1.9; }
-    .wu-toc-item { margin-bottom: .3em; padding-left: calc(var(--wu-toc-depth, 0) * 1.25em); }
-    .wu-toc-link {
-        color: #0073aa; text-decoration: none;
-        display: inline-flex; align-items: baseline; gap: .5em;
-        transition: color .15s ease, transform .15s ease;
-    }
-    .wu-toc-link:hover { color: #005177; transform: translateX(3px); }
-    .wu-toc-num {
-        color: #aaa; font-size: .85em; font-weight: 600;
-        min-width: 2em; flex-shrink: 0;
-    }
-    .wu-toc-link:hover .wu-toc-num { color: #0073aa; }
-    .wu-views { opacity: .8; font-size: .9em; margin-top: 1em; }
-    @media (max-width: 600px) {
-        .wu-toc-container {
-            width: 100%; margin: 1.25em 0; padding: 1em .9em;
-            border-radius: 7px;
-        }
-        .wu-toc-title {
-            margin-bottom: .65em; font-size: clamp(18px, 5vw, 20px);
-            gap: .4em;
-        }
-        .wu-toc-nav {
-            font-size: clamp(14px, 3.8vw, 16px);
-            line-height: 1.55;
-            text-align: left;
-        }
-        .wu-toc-item {
-            margin-bottom: .2em;
-            padding-left: 0;
-            text-align: left;
-        }
-        .wu-toc-link {
-            display: grid; grid-template-columns: 1.65em minmax(0, 1fr);
-            gap: .3em; width: 100%; align-items: start;
-            justify-items: start; text-align: left;
-        }
-        .wu-toc-num { min-width: 0; width: 100%; text-align: left; line-height: 1.55; }
-        .wu-toc-text { min-width: 0; text-align: left; overflow-wrap: anywhere; line-height: 1.55; }
-    }
-    </style>
-    <script>
-    document.addEventListener('DOMContentLoaded', function () {
-        var offset = <?php echo (int) $offset; ?>;
-        document.querySelectorAll('.wu-toc-link').forEach(function (link) {
-            link.addEventListener('click', function (e) {
-                e.preventDefault();
-                var id  = this.getAttribute('href').slice(1);
-                var el  = document.getElementById(id);
-                if (!el) return;
-                var top = el.getBoundingClientRect().top + window.pageYOffset - offset;
-                window.scrollTo({ top: top, behavior: 'smooth' });
-                history.pushState(null, '', '#' + id);
-            });
-        });
-    });
-    </script>
-    <?php
+// Only the enabled article TOC loads these frontend resources.
+add_action('wp_enqueue_scripts', function(): void {
+    if (!is_singular('post') || !wu_post_opts()['toc_enable']) return;
+    wp_enqueue_style('wu-post-toc', WUTM_URL . 'assets/css/post-toc.css', [], WUTM_VERSION);
+    wp_enqueue_script('wu-post-toc', WUTM_URL . 'assets/js/post-toc.js', [], WUTM_VERSION, true);
 });
 
 // ========== 設定頁面 ==========

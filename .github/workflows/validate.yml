@@ -171,6 +171,7 @@ jobs:
           grep -Fq 'already declared itself as compatible' "$RUNNER_TEMP/wutm-startup-repro.log"
           php "$RUNNER_TEMP/wutm-wp-cli.phar" option update wutm_module_site_ai_connector 1 --path="$RUNNER_TEMP/wutm-media-wp"
           php tests/site-ai-connector-wordpress.php "$RUNNER_TEMP/wutm-media-wp"
+          php tests/faq-toc-wordpress.php "$RUNNER_TEMP/wutm-media-wp"
           php "$RUNNER_TEMP/wutm-wp-cli.phar" option delete wutm_module_site_ai_connector --path="$RUNNER_TEMP/wutm-media-wp"
           php "$RUNNER_TEMP/wutm-wp-cli.phar" eval-file "$GITHUB_WORKSPACE/tests/newebpay-bootstrap-wordpress.php" --path="$RUNNER_TEMP/wutm-media-wp" --user=fixture
           php "$RUNNER_TEMP/wutm-wp-cli.phar" eval-file "$GITHUB_WORKSPACE/tests/linepay-payment-wordpress.php" --path="$RUNNER_TEMP/wutm-media-wp" --user=fixture
@@ -246,6 +247,9 @@ jobs:
         run: node tests/page-cache-http.js
       - name: Check FAQ permissions, preservation and interface script loading
         run: |
+          php tests/faq-toc-fixture.php policy
+          node --check assets/js/sac-faq.js
+          node --check assets/js/post-toc.js
           php tests/interface-fixture.php policy
           node --check assets/js/product-faq-admin.js
           node --check assets/js/custom-cursor.js
@@ -285,6 +289,7 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/wutm-admin-tests/node_modules"
           export WUTM_TEST_CHROME="$(node -p "require('playwright').chromium.executablePath()")"
           node tests/member-loyalty-center-ui.js
+          node tests/faq-toc-browser.js
           node tests/admin-design-ui.js
           WUTM_QA_BROWSER="$WUTM_TEST_CHROME" node tests/interface-browser.js
           node tests/admin-components-ui.js

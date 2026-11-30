@@ -91,7 +91,7 @@ trait WUTM_SEO_Technical {
     }
 
     public static function seo_tools_menu() {
-        add_submenu_page( 'wu-toolbox-modular', 'WU SEO 視覺化儀表板', 'WU SEO 視覺化儀表板', 'manage_options', 'wu-seo-tools', [ __CLASS__, 'seo_tools_page' ] );
+        add_submenu_page( 'wu-toolbox-modular', 'SEO 診斷與工具', 'SEO 診斷與工具', 'manage_options', 'wu-seo-tools', [ __CLASS__, 'seo_tools_page' ] );
     }
 
     /** Same-origin only, WP safe HTTP transport, redirects validated individually. */
@@ -208,7 +208,7 @@ trait WUTM_SEO_Technical {
             $tab = isset( $_POST['google_settings'] ) || isset( $_POST['google_disconnect'] ) ? 'performance' : 'technical';
         }
         $focused = isset( $_GET['seo_post'] ) && is_string( $_GET['seo_post'] ) ? absint( $_GET['seo_post'] ) : 0;
-        wutm_admin_page_open( 'WU SEO 視覺化儀表板', '' );
+        wutm_admin_page_open( 'SEO 診斷與工具', '' );
         echo '<nav class="wus-tabs" aria-label="SEO 工具">';
         foreach ( [ 'technical'=>'技術診斷', 'indexnow'=>'IndexNow' ] as $key=>$label ) {
             echo '<a data-tab="' . esc_attr( $key ) . '" href="' . esc_url( admin_url( 'admin.php?page=wu-seo-tools&seo_tab=' . $key ) ) . '">' . esc_html( $label ) . '</a>';
