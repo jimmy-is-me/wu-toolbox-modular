@@ -15,7 +15,7 @@ v4.3.10：進階追蹤管理器新增 Cookie 設定文字連結模式。於「Co
 
 將整個 repository 放入 `wp-content/plugins/wu-toolbox-modular/`，於 WordPress 後台啟用外掛，然後從「WU Toolbox」逐一開啟需要的功能。
 
-Search Console 成效由 SEO 分類的獨立卡片啟用。可連接 Wumetax 中央授權服務或選擇自備 OAuth。部署步驟見 [Search Console 中央服務](docs/SEARCH-CONSOLE-SERVICE.md)。
+v4.4.1 暫停 Search Console 成效，後台卡片與連線入口已隱藏，程式及既有授權設定保留供後續開發。中央服務原始碼說明見 [Search Console 中央服務](docs/SEARCH-CONSOLE-SERVICE.md)。
 
 ## 相容性
 

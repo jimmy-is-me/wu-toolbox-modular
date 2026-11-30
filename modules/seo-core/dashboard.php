@@ -12,7 +12,7 @@ trait WUTM_SEO_Dashboard {
     }
 
     public static function dashboard_row_action( array $actions, $post ): array {
-        if ( current_user_can( 'manage_options' ) && self::dashboard_post( $post->ID ) ) {
+        if ( function_exists( 'wutm_gsc_managed_request' ) && current_user_can( 'manage_options' ) && self::dashboard_post( $post->ID ) ) {
             $url = add_query_arg( 'seo_post', $post->ID, admin_url( 'admin.php?page=wu-seo-tools' ) );
             $actions['wu_seo_performance'] = '<a href="' . esc_url( $url ) . '">SEO 搜尋成效</a>';
         }

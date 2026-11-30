@@ -13,5 +13,10 @@ function get_current_user_id() { return 1; }
 function get_current_screen() { return (object) [ 'post_type' => 'post', 'base' => 'edit' ]; }
 function wutm_admin_page_open( $title, $desc ) { echo '<div class="wrap wutm-ui-root"><header class="wutm-ui-header"><h1>' . esc_html( $title ) . '</h1><p>' . esc_html( $desc ) . '</p></header>'; }
 function wutm_admin_page_close() { echo '</div>'; }
-Wumetax_SEO_Core_v120::seo_tools_page();
+if (($argv[1] ?? '') === 'dashboard') {
+    // Keep archived Search Console UI testable without registering its public entry.
+    (new ReflectionMethod(Wumetax_SEO_Core_v120::class, 'render_seo_dashboard'))->invoke(null, 'performance', 0);
+} else {
+    Wumetax_SEO_Core_v120::seo_tools_page();
+}
 Wumetax_SEO_Core_v120::seo_side_panel();
