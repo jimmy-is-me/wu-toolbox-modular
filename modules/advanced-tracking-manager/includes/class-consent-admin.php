@@ -27,6 +27,7 @@ final class WUTM_ATM_Consent_Admin {
         $layout = self::posted('layout');
         $s['layout'] = isset(WUTM_ATM_Consent::layouts()[$layout]) ? $layout : 'inline';
         $s['appearance'] = self::posted('appearance') === 'dark' ? 'dark' : 'light';
+        $s['reopen'] = self::posted('reopen') === 'link' ? 'link' : 'floating';
         $s['first_visit'] = self::posted('first_visit') === 'opt_out' ? 'opt_out' : 'opt_in';
         $s['default_analytics'] = isset($_POST['default_analytics']);
         $s['default_marketing'] = isset($_POST['default_marketing']);
@@ -78,7 +79,18 @@ final class WUTM_ATM_Consent_Admin {
                             <option value="dark" <?php selected($s['appearance'], 'dark'); ?>>深色</option>
                         </select>
                     </label>
-                    <p class="description">「取得同意後啟用」會使用選定的橫幅，購物車、結帳與會員頁改用頁面內橫幅。「預設啟用，可手動拒絕」只顯示左下角的 Cookie 設定。</p>
+                    <p class="description">「取得同意後啟用」會使用選定的橫幅，購物車、結帳與會員頁改用頁面內橫幅。「預設啟用，可手動拒絕」不顯示首次詢問橫幅，訪客可透過下方選定的入口修改偏好。</p>
+                </fieldset>
+                <fieldset class="wutm-atm-privacy-options">
+                    <legend>重新開啟 Cookie 設定</legend>
+                    <label>入口模式
+                        <select name="reopen">
+                            <option value="floating" <?php selected($s['reopen'], 'floating'); ?>>浮動按鈕（原有方式）</option>
+                            <option value="link" <?php selected($s['reopen'], 'link'); ?>>文字連結（隱藏浮動按鈕）</option>
+                        </select>
+                    </label>
+                    <p>在頁尾文字或選單的連結網址填入 <code>#wu-cookie-preferences</code>，即可開啟 Cookie 設定。也可使用完整網址：<code><?php echo esc_html(home_url('/#wu-cookie-preferences')); ?></code>。</p>
+                    <p class="description">選擇文字連結模式後，請將連結放在訪客容易找到的位置。首次詢問橫幅與已儲存的同意偏好維持原有設定；此連結只開啟設定，不會直接更改同意。</p>
                 </fieldset>
                 <fieldset class="wutm-atm-privacy-options">
                     <legend>首次訪問的追蹤方式</legend>
@@ -112,7 +124,7 @@ final class WUTM_ATM_Consent_Admin {
                 </label></p>
                 <p>GA4 依分析偏好載入，Google Ads 和 Meta Pixel 依行銷偏好載入。GTM 內的標籤仍應各自設定同意條件。</p>
                 <p><label><input type="checkbox" name="renew"> 使現有偏好失效，下次訪問重新詢問</label></p>
-                <p class="description">僅在政策或用途變更時勾選。使用舊同意紀錄的待發行銷事件也會停止。訪客可在網站左下角修改偏好，或在適合的位置加入 <code>[wu_cookie_preferences]</code>。</p>
+                <p class="description">僅在政策或用途變更時勾選。使用舊同意紀錄的待發行銷事件也會停止。訪客可使用浮動按鈕或文字連結修改偏好，也可在適合的位置加入 <code>[wu_cookie_preferences]</code>。</p>
                 <button class="button button-primary">儲存 Cookie 同意設定</button>
             </div>
         </form>

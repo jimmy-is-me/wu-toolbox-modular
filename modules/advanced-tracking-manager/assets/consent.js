@@ -11,6 +11,8 @@
     const buttons = document.querySelectorAll('[data-wutm-privacy-choice]');
     const reminders = [banner, dialog].map(el => el.querySelector('.wutm-atm-privacy-status'));
     const launcher = document.querySelector('.wutm-atm-privacy-launcher');
+    const linkOnly = launcher.hasAttribute('data-wutm-privacy-link-only');
+    const preferencesHash = '#wu-cookie-preferences';
     const compact = banner.hasAttribute('data-wutm-privacy-compact');
     const defaultNotice = dialog.querySelector('[data-wutm-privacy-default]');
     const modalBanner = banner.tagName === 'DIALOG';
@@ -198,7 +200,7 @@
     function setBanner(visible) {
         visible = visible && !compact && !bannerDismissed;
         banner.hidden = !visible;
-        launcher.hidden = visible;
+        launcher.hidden = linkOnly || visible;
         if (!modalBanner) return;
         if (visible && !banner.open) {
             if (typeof banner.showModal === 'function') banner.showModal();
@@ -273,19 +275,36 @@
         }
     }
 
+    function openPreferences(trigger) {
+        opener = trigger;
+        edited = false;
+        analytics.checked = !!(state && state.analytics);
+        marketing.checked = !!(state && state.marketing);
+        if (!dialog.open) {
+            if (modalBanner) setBanner(false);
+            if (typeof dialog.showModal === 'function') dialog.showModal();
+            else dialog.setAttribute('open', '');
+        }
+    }
+
+    // Delegation also supports links inserted later by a menu/page builder.
     document.addEventListener('click', event => {
+        const link = event.target.closest('a[href]');
+        if (link && !event.defaultPrevented && event.button === 0 &&
+            !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey &&
+            !link.hasAttribute('download') && (!link.target || link.target === '_self')) {
+            const target = new URL(link.href, document.baseURI);
+            if (target.origin === location.origin && target.pathname === location.pathname &&
+                target.search === location.search && target.hash === preferencesHash) {
+                event.preventDefault();
+                openPreferences(link);
+                return;
+            }
+        }
         const button = event.target.closest('button');
         if (!button) return;
         if (button.hasAttribute('data-wutm-privacy-open')) {
-            opener = button;
-            edited = false;
-            analytics.checked = !!(state && state.analytics);
-            marketing.checked = !!(state && state.marketing);
-            if (!dialog.open) {
-                if (modalBanner) setBanner(false);
-                if (typeof dialog.showModal === 'function') dialog.showModal();
-                else dialog.setAttribute('open', '');
-            }
+            openPreferences(button);
         } else if (button.hasAttribute('data-wutm-privacy-close')) {
             if (typeof dialog.close === 'function') dialog.close();
             else dialog.removeAttribute('open');
@@ -296,12 +315,15 @@
         event.preventDefault();
         bannerDismissed = true;
         setBanner(false);
-        launcher.focus();
+        if (!launcher.hidden) launcher.focus();
     });
     dialog.addEventListener('close', () => {
         if (modalBanner && !state?.chosen && !bannerDismissed) setBanner(true);
         if (opener && opener.getClientRects().length) opener.focus();
-        else launcher.focus();
+        else if (!launcher.hidden) launcher.focus();
+    });
+    window.addEventListener('hashchange', () => {
+        if (location.hash === preferencesHash) openPreferences(null);
     });
     if (channel) channel.addEventListener('message', () => refresh(true));
     window.addEventListener('pageshow', event => { if (event.persisted) refresh(true); });
@@ -310,6 +332,7 @@
     });
     if (window.jQuery) window.jQuery(document.body).on('added_to_cart', trackCart);
     document.body.addEventListener('wc-blocks_added_to_cart', trackCart);
-    launcher.hidden = false;
+    launcher.hidden = linkOnly;
+    if (location.hash === preferencesHash) openPreferences(null);
     refresh();
 })();

@@ -3,9 +3,10 @@ defined('ABSPATH') || exit;
 $layout = $layout ?? 'inline';
 $appearance = $appearance ?? 'light';
 $compact = $compact ?? false;
+$link_only = ($settings['reopen'] ?? 'floating') === 'link';
 $banner_tag = in_array($layout, ['center','side'], true) ? 'dialog' : 'section';
 ?>
-<button type="button" class="wutm-atm-privacy-launcher wutm-atm-privacy--<?php echo esc_attr($appearance); ?>" data-wutm-privacy-open aria-controls="wutm-atm-privacy-dialog" aria-haspopup="dialog" hidden>Cookie 設定</button>
+<button type="button" class="wutm-atm-privacy-launcher wutm-atm-privacy--<?php echo esc_attr($appearance); ?>" data-wutm-privacy-open<?php if ($link_only) echo ' data-wutm-privacy-link-only'; ?> aria-controls="wutm-atm-privacy-dialog" aria-haspopup="dialog" hidden>Cookie 設定</button>
 <<?php echo $banner_tag; ?> id="wutm-atm-privacy" class="wutm-atm-privacy wutm-atm-privacy--<?php echo esc_attr($layout); ?> wutm-atm-privacy--<?php echo esc_attr($appearance); ?>" aria-labelledby="wutm-atm-privacy-title"<?php if ($compact) echo ' data-wutm-privacy-compact'; ?> hidden>
     <div class="wutm-atm-privacy-copy">
         <h2 id="wutm-atm-privacy-title"><?php echo esc_html($settings['title']); ?></h2>
