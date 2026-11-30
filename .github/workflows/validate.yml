@@ -35,6 +35,7 @@ jobs:
           php -d disable_functions=ctype_digit tests/admin-menu-editor-owners.php
           php -d disable_functions=ctype_digit tests/module-access.php
           php tests/module-access.php
+          php tests/search-console-service.php
           php tests/license-domain-migration.php
           php tests/shipping-temperature.php
           php tests/shipping-temperature.php no-woocommerce

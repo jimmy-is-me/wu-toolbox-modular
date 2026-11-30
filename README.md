@@ -11,7 +11,11 @@ WordPress 工具箱的模組化版本。每個功能都是獨立檔案，只有�
 
 ## 安裝
 
+v4.3.10：進階追蹤管理器新增 Cookie 設定文字連結模式。於「Cookie 與隱私同意 → 重新開啟 Cookie 設定」選擇文字連結，即可隱藏浮動按鈕；在頁尾或選單填入 `#wu-cookie-preferences`，或 `https://你的網站/#wu-cookie-preferences`。首次詢問方式與既有同意紀錄維持原設定，開啟連結不代表同意追蹤。更新外掛與儲存設定後請清除頁面快取。
+
 將整個 repository 放入 `wp-content/plugins/wu-toolbox-modular/`，於 WordPress 後台啟用外掛，然後從「WU Toolbox」逐一開啟需要的功能。
+
+Search Console 成效由 SEO 分類的獨立卡片啟用。可連接 Wumetax 中央授權服務或選擇自備 OAuth。部署步驟見 [Search Console 中央服務](docs/SEARCH-CONSOLE-SERVICE.md)。
 
 ## 相容性
 

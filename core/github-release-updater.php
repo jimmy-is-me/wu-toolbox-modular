@@ -58,6 +58,8 @@ final class WUTM_GitHub_Release_Updater {
         $release_notes = !empty($release['body']) ? wp_kses_post(wpautop($release['body'])) : '';
 
 		$changelog = '
+            <h4>4.4.0</h4><ul><li>新增獨立的 Search Console 成效模組與 Wumetax 中央連線。</li><li>加入原生 Sitemap 尾端註解與 Cookie 偏好連結模式。</li></ul>
+            <h4>4.3.10</h4><ul><li>Cookie 設定新增文字連結入口模式，可隱藏浮動按鈕，使用網址開啟偏好設定。</li></ul>
             <h4>4.3.9</h4><ul><li>自訂網站鼠標改為即時中心點與獨立延遲細環，後台預覽同步並保留欄位的原生游標。</li></ul>
             <h4>4.3.8</h4><ul><li>側邊選單輸出前重新套用其他管理員的模組開放設定，移除被選單整理工具加回的未開放入口及空分類。</li></ul>
             <h4>4.3.7</h4><ul><li>修正非主帳號可見的未開放模組選單，更新外掛開發者名稱。</li><li>新增獨立外掛分類與 WP Booking 預約模組，首次開啟自動安裝並沿用 Wu Toolbox 授權。</li></ul>

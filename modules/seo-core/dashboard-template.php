@@ -52,7 +52,9 @@ if ( ! isset( $tabs[$tab] ) ) $tab = 'performance';
         <div class="wus-row"><h2>搜尋成效明細</h2><button type="button" class="button" data-reset hidden>回到全站</button></div>
         <p data-detail-scope><?php echo esc_html( $target ? '單頁 · ' . get_the_title( $target ) : '全站 · Google Search Console' ); ?></p>
         <div data-tables></div>
-        <details><summary>進階設定與 Google 授權</summary><?php self::search_console_page(); ?></details>
+        <?php if ( function_exists( 'wutm_gsc_managed_request' ) ) : ?>
+            <p><a href="<?php echo esc_url( admin_url( 'admin.php?page=wu-seo-search-console' ) ); ?>">管理 Search Console 連線</a></p>
+        <?php else : ?><p>如需搜尋成效，請在 Toolbox 的 SEO 分類開啟「Search Console 成效」。</p><?php endif; ?>
         <details data-errors hidden><summary>查詢錯誤與回應摘要</summary><pre></pre></details>
     </section>
     <section class="wutm-ui-panel wus-card" data-panel="index" <?php if ($tab !== 'index') echo 'hidden'; ?>>

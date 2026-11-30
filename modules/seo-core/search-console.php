@@ -3,7 +3,7 @@
 defined( 'ABSPATH' ) || exit;
 
 trait WUTM_SEO_Search_Console {
-    private static function search_console_init() {
+    public static function search_console_init() {
         add_action( 'admin_post_wu_seo_google_connect', [ __CLASS__, 'google_connect' ] );
         add_action( 'admin_post_wu_seo_google_callback', [ __CLASS__, 'google_callback' ] );
     }
@@ -43,10 +43,15 @@ trait WUTM_SEO_Search_Console {
         $data = is_wp_error( $response ) ? [] : json_decode( wp_remote_retrieve_body( $response ), true );
         if ( empty( $data['refresh_token'] ) || 200 !== wp_remote_retrieve_response_code( is_wp_error( $response ) ? [] : $response ) ) { wp_die( 'Google 授權未完成，請確認 OAuth 設定與權限後重試。' ); }
         $config['refresh'] = self::google_secret( $data['refresh_token'] ); update_option( 'wu_seo_google', $config, false );
-        wp_safe_redirect( admin_url( 'admin.php?page=wu-seo-tools' ) ); exit;
+        wp_safe_redirect( admin_url( 'admin.php?page=wu-seo-search-console' ) ); exit;
     }
 
     private static function google_scope() {
+        if ( ! function_exists( 'wutm_gsc_managed_request' ) ) return '';
+        $managed = get_option( 'wutm_gsc_managed', [] );
+        if ( ! empty( $managed['property'] ) && ! empty( $managed['key'] ) ) {
+            return hash( 'sha256', $managed['property'] . '|' . $managed['key'] . '|' . ( $managed['generation'] ?? '' ) );
+        }
         $config = (array) get_option( 'wu_seo_google', [] );
         return empty( $config['refresh'] ) || empty( $config['property'] ) ? '' : hash( 'sha256', $config['property'] . '|' . $config['refresh'] );
     }
@@ -67,9 +72,13 @@ trait WUTM_SEO_Search_Console {
     }
 
     private static function google_call( $path, $body = null, $inspection = false ) {
-        $config = (array) get_option( 'wu_seo_google', [] );
         $scope = self::google_scope();
         if ( ! $scope ) return new WP_Error( 'auth', '尚未連結 Search Console。' );
+        $config = (array) get_option( 'wu_seo_google', [] );
+        $managed = get_option( 'wutm_gsc_managed', [] );
+        if ( ! empty( $managed['property'] ) && ! empty( $managed['key'] ) ) {
+            return wutm_gsc_managed_request( 'report', [ 'property' => $managed['property'], 'path' => $path, 'body' => $body, 'inspection' => $inspection ] );
+        }
         $key = 'wu_seo_token_' . substr( $scope, 0, 40 );
         $cached = get_transient( $key );
         $token = is_string( $cached ) ? self::google_secret( $cached, true ) : '';
@@ -98,7 +107,9 @@ trait WUTM_SEO_Search_Console {
         return $data;
     }
 
-    private static function search_console_page() {
+    public static function search_console_page() {
+        if ( ! current_user_can( 'manage_options' ) ) return;
+        if ( isset( $_POST['google_disconnect'] ) || isset( $_POST['google_settings'] ) ) check_admin_referer( 'wu_seo_tools' );
         echo '<h2>Google Search Console（選用）</h2><p>透過 Google 官方唯讀 OAuth 存取您有權限的資源；未連線不影響 SEO。搜尋成效有資料延遲，不能代表即時索引或真正 Googlebot 診斷。</p>';
         $config = get_option( 'wu_seo_google', [] );
         if ( isset( $_POST['google_disconnect'] ) ) { unset( $config['refresh'] ); update_option( 'wu_seo_google', $config, false ); echo '<p>已移除本機授權。您也可至 Google 帳戶撤銷存取權。</p>'; }
@@ -115,6 +126,10 @@ trait WUTM_SEO_Search_Console {
         if ( ! function_exists( 'openssl_encrypt' ) ) { echo '<p>主機未啟用 OpenSSL；無法安全儲存授權，整合尚未啟用。</p>'; return; }
         echo '<details><summary>Google OAuth 設定</summary><p>請在 Google Cloud 啟用 Search Console API，建立 Web OAuth 用戶端並設定以下重新導向網址：<code>' . esc_html( self::google_callback_url() ) . '</code>。授權資料僅儲存在目前子網站，變更網站網址後請重新授權。</p><form method="post">'; wp_nonce_field( 'wu_seo_tools' );
         echo '<p><label>用戶端 ID <input name="google_client" value="' . esc_attr( $config['client_id'] ?? '' ) . '" class="large-text"></label></p><p><label>用戶端密鑰（留空保留）<input type="password" name="google_secret" autocomplete="new-password"></label></p><p><label>Search Console 資源（完整 URL 或 sc-domain:網域）<input class="large-text" name="google_property" value="' . esc_attr( $config['property'] ?? '' ) . '"></label></p><button class="button" name="google_settings" value="1">儲存</button></form></details>';
+        if ( empty( $config['client_id'] ) || ! self::google_secret( $config['secret'] ?? '', true ) ) {
+            echo '<p>請先儲存自備 OAuth 用戶端 ID 及密鑰。</p>';
+            return;
+        }
         echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">'; wp_nonce_field( 'wu_seo_google_connect' ); echo '<input name="action" type="hidden" value="wu_seo_google_connect"><p><button class="button">使用 Google 帳號授權</button></p></form>';
         if ( empty( $config['refresh'] ) ) { echo '<p>尚未授權，外部搜尋數據尚未驗證。</p>'; return; }
         echo '<form method="post">'; wp_nonce_field( 'wu_seo_tools' );
