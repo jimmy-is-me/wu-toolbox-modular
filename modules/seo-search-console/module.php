@@ -82,8 +82,10 @@ function wutm_gsc_connection_page(): void {
         echo '</form>';
     }
     $authorization = is_array( $result ) ? ( $result['authorization_url'] ?? '' ) : '';
-    if ( wp_parse_url( $authorization, PHP_URL_HOST ) === 'accounts.google.com' && wp_parse_url( $authorization, PHP_URL_SCHEME ) === 'https' ) {
-        echo '<p><a class="button button-primary" target="_blank" rel="noopener noreferrer" href="' . esc_url( $authorization ) . '">使用 Google 帳號授權</a></p><p>授權完成後回到此頁，按「讀取可用資源」。</p>';
+    $base = defined( 'WUTM_GSC_SERVICE_URL' ) ? WUTM_GSC_SERVICE_URL : ( $settings['url'] ?? '' );
+    if ( $authorization && wp_parse_url( $authorization, PHP_URL_HOST ) === wp_parse_url( $base, PHP_URL_HOST )
+        && wp_parse_url( $authorization, PHP_URL_SCHEME ) === 'https' ) {
+        echo '<p><a class="button button-primary" target="_blank" rel="noopener noreferrer" href="' . esc_url( $authorization ) . '">登入 Wumetax 並授權 Google</a></p><p>授權完成後回到此頁，按「讀取可用資源」。</p>';
     }
     if ( ! empty( $settings['property'] ) ) {
         echo '<p>目前資源 <code>' . esc_html( $settings['property'] ) . '</code></p><form method="post">';

@@ -5,7 +5,7 @@ define('WUTM_GSC_GOOGLE_ID', 'fixture');
 define('WUTM_GSC_GOOGLE_SECRET', 'fixture');
 define('WUTM_GSC_ENCRYPTION_KEY', str_repeat('a', 64));
 define('WUTM_GSC_SITES', json_encode([
-    'alpha' => ['url'=>'https://alpha.example/', 'key_hash'=>hash('sha256', str_repeat('b',64))],
+    'alpha' => ['url'=>'https://alpha.example/', 'user_id'=>42, 'key_hash'=>hash('sha256', str_repeat('b',64))],
     'beta' => ['url'=>'https://beta.example/', 'key_hash'=>hash('sha256', str_repeat('c',64))],
 ]));
 class WP_Error {
@@ -28,6 +28,8 @@ function set_transient($id,$value,...$args) { $GLOBALS['temporary'][$id]=$value;
 function delete_transient($id) { $found=isset($GLOBALS['temporary'][$id]); unset($GLOBALS['temporary'][$id]); return $found; }
 function rest_url($route) { return 'https://service.example/wp-json/' . $route; }
 function is_ssl() { return true; }
+function admin_url($path) { return 'https://service.example/wp-admin/' . $path; }
+function add_query_arg($args,$url) { return $url . '?' . http_build_query($args); }
 function is_wp_error($value) { return $value instanceof WP_Error; }
 function wp_parse_url($url,$part=-1) { return parse_url($url,$part); }
 function trailingslashit($url) { return rtrim($url,'/') . '/'; }
@@ -55,8 +57,12 @@ $alpha='Bearer alpha.'.str_repeat('b',64);
 $beta='Bearer beta.'.str_repeat('c',64);
 $call=static fn($route,$auth,$body=[]) => api(new WP_REST_Request($route,$auth,$body));
 check(is_wp_error($call('status','')),'Missing site key');
-$result=$call('start',$alpha);
-parse_str(parse_url($result['authorization_url'],PHP_URL_QUERY),$query);
+check(is_wp_error($call('start',$beta)),'Unprovisioned Wumetax account denied');
+$launch=$call('start',$alpha)['authorization_url'];
+check(str_starts_with($launch,'https://service.example/wp-admin/admin-post.php?action=wutm_gsc_link'), 'Site launch goes through Wumetax login');
+parse_str(parse_url($launch, PHP_URL_QUERY),$launch_query);
+check(is_wp_error(callback(new WP_REST_Request('callback','',['state'=>$launch_query['ticket'],'code'=>'fixture-code']))), 'Launch ticket cannot replace Google state');
+parse_str(parse_url(Wumetax\SearchConsoleService\google_authorization_url('alpha'),PHP_URL_QUERY),$query);
 check($query['scope']==='https://www.googleapis.com/auth/webmasters.readonly','Read-only OAuth');
 $return=new WP_REST_Request('callback','',['state'=>$query['state'],'code'=>'fixture-code']);
 check(!is_wp_error(callback($return)) && is_wp_error(callback($return)),'OAuth callback is single-use');

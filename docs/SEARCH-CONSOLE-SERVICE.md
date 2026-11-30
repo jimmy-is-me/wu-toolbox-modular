@@ -13,6 +13,7 @@ define('WUTM_GSC_ENCRYPTION_KEY', '以 bin2hex(random_bytes(32)) 產生的固定
 define('WUTM_GSC_SITES', json_encode([
     'customer-a' => [
         'url' => 'https://customer.example/',
+        'user_id' => 42, // 站長在中央 WordPress 的 Wumetax 帳號 ID
         'key_hash' => '該站亂數金鑰的 SHA-256 雜湊',
     ],
 ]));
@@ -26,8 +27,8 @@ define('WUTM_GSC_SITES', json_encode([
 
 1. 開啟 **SEO 核心**，再開啟 **SEO → Search Console 成效**。SEO 欄位、Sitemap 和本機診斷可獨立使用。
 2. 在 Search Console 成效設定頁填中央服務網址，例如 `https://你的授權站/wp-json/wutm-gsc/v1`，再填站點連線金鑰。可用客戶站的 `WUTM_GSC_SERVICE_URL` 常數預設服務網址。
-3. 按「準備 Google 授權」，開啟 Google 授權連結。回到原本的 WordPress 分頁按「讀取可用資源」，從下拉選單選取對應資源。
+3. 按「準備 Google 授權」，開啟連結，登入已配對的 Wumetax 帳號，再完成 Google 授權。回到原本的 WordPress 分頁按「讀取可用資源」，從下拉選單選取對應資源。
 4. 開啟 SEO 儀表板並更新資料。中央報表依已核發金鑰對應的站點網址篩選。資源須已在 Search Console 驗證，且登入 Google 帳號須有該資源權限。
 5. 「解除中央授權」會刪除中央站保存的授權與 WordPress 的資源選擇。Google 帳戶若要撤銷整個 Wumetax 應用程式的存取權，可在 Google 帳戶的第三方連線頁處理。已設定自備 OAuth 的站可沿用原設定，中央與自備兩種模式可切換。
 
-本版採 Wumetax 管理員配發站點金鑰的方式，尚未接上 Wumetax 會員單一登入。Google OAuth 憑證只配置於中央站，客戶外掛不持有 Google refresh token（自備 OAuth 模式例外）。正式 Google 授權請用至少兩個不同網域測試資源隔離，再開放給客戶。
+本版採 Wumetax 管理員配發站點金鑰的方式，Wumetax 帳號使用中央 WordPress 的帳號。若已有會員系統，可由部署方將中央 WordPress 登入與既有帳號整合。Google OAuth 憑證只配置於中央站，客戶外掛不持有 Google refresh token（自備 OAuth 模式例外）。正式 Google 授權請用至少兩個不同網域測試資源隔離，再開放給客戶。

@@ -116,15 +116,14 @@ function api( \WP_REST_Request $request ) {
     $pending = 'wutm_gsc_pending_' . $site;
     if ( 'status' === $operation ) return [ 'property'=>$saved['property'] ?? '' ];
     if ( 'start' === $operation ) {
-        $state = $site . '.' . bin2hex( random_bytes( 32 ) );
-        set_transient( $pending, hash( 'sha256', $state ), 600 );
-        return [ 'authorization_url'=>'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query( [
-            'client_id'=>setting( 'WUTM_GSC_GOOGLE_ID' ), 'redirect_uri'=>callback_url(), 'response_type'=>'code',
-            'scope'=>'https://www.googleapis.com/auth/webmasters.readonly', 'access_type'=>'offline', 'prompt'=>'consent', 'state'=>$state,
-        ], '', '&', PHP_QUERY_RFC3986 ) ];
+        if ( empty( $tenant['user_id'] ) ) return error( 'account_not_provisioned', 403 );
+        $launch = $site . '.' . bin2hex( random_bytes( 32 ) );
+        set_transient( 'wutm_gsc_launch_' . $site, hash( 'sha256', $launch ), 600 );
+        return [ 'authorization_url'=>add_query_arg( [ 'action'=>'wutm_gsc_link', 'ticket'=>$launch ], admin_url( 'admin-post.php' ) ) ];
     }
     if ( 'disconnect' === $operation ) {
         delete_transient( $pending );
+        delete_transient( 'wutm_gsc_launch_' . $site );
         delete_option( option( $site ) );
         return [ 'property'=>'' ];
     }
@@ -175,6 +174,39 @@ function api( \WP_REST_Request $request ) {
     }
     return error( 'invalid_operation', 400 );
 }
+
+function google_authorization_url( string $site ): string {
+    $state = $site . '.' . bin2hex( random_bytes( 32 ) );
+    set_transient( 'wutm_gsc_pending_' . $site, hash( 'sha256', $state ), 600 );
+    return 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query( [
+        'client_id'=>setting( 'WUTM_GSC_GOOGLE_ID' ), 'redirect_uri'=>callback_url(), 'response_type'=>'code',
+        'scope'=>'https://www.googleapis.com/auth/webmasters.readonly', 'access_type'=>'offline', 'prompt'=>'consent', 'state'=>$state,
+    ], '', '&', PHP_QUERY_RFC3986 );
+}
+
+function link_account(): void {
+    nocache_headers();
+    header( 'Referrer-Policy: no-referrer' );
+    if ( ! ready() || ( $_SERVER['REQUEST_METHOD'] ?? '' ) !== 'GET' ) wp_die( '無法開始授權。', '', [ 'response'=>400 ] );
+    $ticket = $_GET['ticket'] ?? '';
+    if ( ! is_string( $ticket ) || ! preg_match( '/^([a-z0-9_-]{1,48})\.[a-f0-9]{64}$/D', $ticket, $match ) ) wp_die( '連線已逾時。', '', [ 'response'=>400 ] );
+    $site = $match[1];
+    $tenant = tenants()[$site] ?? [];
+    $launch = 'wutm_gsc_launch_' . $site;
+    $digest = get_transient( $launch );
+    if ( empty( $tenant['user_id'] ) || ! is_string( $digest ) || ! hash_equals( $digest, hash( 'sha256', $ticket ) ) ) wp_die( '連線已逾時。', '', [ 'response'=>400 ] );
+    if ( ! is_user_logged_in() ) {
+        wp_safe_redirect( wp_login_url( add_query_arg( [ 'action'=>'wutm_gsc_link', 'ticket'=>$ticket ], admin_url( 'admin-post.php' ) ) ) );
+        exit;
+    }
+    if ( get_current_user_id() !== (int) $tenant['user_id'] || ! delete_transient( $launch ) ) {
+        wp_die( '此 Wumetax 帳號未獲本站的連線授權。', '', [ 'response'=>403 ] );
+    }
+    wp_redirect( google_authorization_url( $site ) );
+    exit;
+}
+add_action( 'admin_post_nopriv_wutm_gsc_link', __NAMESPACE__ . '\link_account' );
+add_action( 'admin_post_wutm_gsc_link', __NAMESPACE__ . '\link_account' );
 
 function callback( \WP_REST_Request $request ) {
     if ( ! ready() ) return error( 'service_unavailable', 503 );
