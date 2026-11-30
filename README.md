@@ -9,6 +9,10 @@ WordPress 工具箱的模組化版本。每個功能都是獨立檔案，只有�
 - `modules/<slug>/module.php`：一個功能一個模組，保留原功能的設定與相容性
 - `docs/MODULES.md`：功能與相依性清單
 
+## v4.4.2
+
+AI 連接器 FAQ 改為 #141C2B 重點色手風琴，提供單項／多項展開，並依可見問答輸出 FAQPage JSON-LD。舊 `_sac_faq_list` 不需重新匯入。文章目錄支援分層與各自收合子章節。後台 `wu-seo-tools` 更名為「SEO 診斷與工具」。操作及驗證見 [FAQ 與文章目錄](docs/FAQ-TOC-4.4.2.md)。
+
 ## 安裝
 
 v4.3.10：進階追蹤管理器新增 Cookie 設定文字連結模式。於「Cookie 與隱私同意 → 重新開啟 Cookie 設定」選擇文字連結，即可隱藏浮動按鈕；在頁尾或選單填入 `#wu-cookie-preferences`，或 `https://你的網站/#wu-cookie-preferences`。首次詢問方式與既有同意紀錄維持原設定，開啟連結不代表同意追蹤。更新外掛與儲存設定後請清除頁面快取。

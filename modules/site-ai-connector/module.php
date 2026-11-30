@@ -1145,22 +1145,7 @@ function sac_sync_faq_schema( $post_id, $faqs ) {
     return get_post_meta( $post_id, '_sac_faq_schema', true ) === $json;
 }
 
-add_action( 'wp_head', function () {
-    if ( ! is_singular() || ! isset( sac_content_types()[ get_post_type() ] ) || ! sac_content_extensions( get_post_type() )['faq'] ) return;
-    if ( sac_faq_block_exists( get_the_ID() ) ) return;
-    $stored = get_post_meta( get_the_ID(), '_sac_faq_schema', true );
-    $schema = is_string( $stored ) ? json_decode( $stored, true ) : null;
-    if ( $schema ) echo '<script type="application/ld+json">' . wp_json_encode( $schema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . '</script>' . "\n";
-} );
-
-add_filter( 'the_content', function ( $content ) {
-    if ( ! is_singular() || ! in_the_loop() || ! is_main_query() || ! isset( sac_content_types()[ get_post_type() ] ) || ! sac_content_extensions( get_post_type() )['faq'] ) return $content;
-    $faqs = get_post_meta( get_the_ID(), '_sac_faq_list', true );
-    if ( empty( $faqs ) ) return $content;
-    $html = '<div class="sac-faq-block"><h2>常見問題</h2>';
-    foreach ( $faqs as $f ) $html .= '<div class="sac-faq-item"><h3>' . esc_html( $f['question'] ) . '</h3><div>' . wp_kses_post( $f['answer'] ) . '</div></div>';
-    return $content . $html . '</div>';
-} );
+require_once __DIR__ . '/faq-frontend.php';
 
 /**
  * ============================================================

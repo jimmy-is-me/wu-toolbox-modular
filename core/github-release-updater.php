@@ -58,6 +58,7 @@ final class WUTM_GitHub_Release_Updater {
         $release_notes = !empty($release['body']) ? wp_kses_post(wpautop($release['body'])) : '';
 
 		$changelog = '
+            <h4>4.4.2</h4><ul><li>AI 連接器 FAQ 新增深色重點線手風琴與單項／多項展開，FAQPage 與實際問答同步，支援舊問答資料。</li><li>文章目錄新增分層、多章節展開與收合；保留原有錨點、編號與捲動偏移。</li><li>本機 SEO 工具更名為 SEO 診斷與工具，Search Console 成效維持暫停。</li></ul>
             <h4>4.4.1</h4><ul><li>暫停 Search Console 成效模組與後台卡片，保留程式與設定。本機 SEO 診斷及 IndexNow 繼續可用。</li></ul>
             <h4>4.4.0</h4><ul><li>新增獨立的 Search Console 成效模組與 Wumetax 中央連線。</li><li>加入原生 Sitemap 尾端註解與 Cookie 偏好連結模式。</li></ul>
             <h4>4.3.10</h4><ul><li>Cookie 設定新增文字連結入口模式，可隱藏浮動按鈕，使用網址開啟偏好設定。</li></ul>
