@@ -209,6 +209,11 @@ trait WUTM_SEO_Technical {
         }
         $focused = isset( $_GET['seo_post'] ) && is_string( $_GET['seo_post'] ) ? absint( $_GET['seo_post'] ) : 0;
         wutm_admin_page_open( 'WU SEO 視覺化儀表板', '' );
+        echo '<nav class="wus-tabs" aria-label="SEO 工具">';
+        foreach ( [ 'technical'=>'技術診斷', 'indexnow'=>'IndexNow' ] as $key=>$label ) {
+            echo '<a data-tab="' . esc_attr( $key ) . '" href="' . esc_url( admin_url( 'admin.php?page=wu-seo-tools&seo_tab=' . $key ) ) . '">' . esc_html( $label ) . '</a>';
+        }
+        echo '</nav>';
         // Search Console is parked. Keep local diagnostics and IndexNow available.
         if ( $tab === 'indexnow' ) self::indexnow_panel();
         else self::dashboard_technical_tools();
