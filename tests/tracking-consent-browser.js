@@ -10,7 +10,7 @@ const moduleDir = path.join(__dirname, '../modules/advanced-tracking-manager');
 const endpoint = '/wp-admin/admin-ajax.php?action=wutm_atm_privacy';
 const assets = Object.fromEntries(['consent.css', 'consent.js', 'events.js'].map(file =>
     [file, fs.readFileSync(path.join(moduleDir, 'assets', file), 'utf8')]));
-const render = (layout = 'inline', optOut = false) => {
+const render = (layout = 'inline', optOut = false, linkOnly = false) => {
     const result = spawnSync(process.env.WUTM_TEST_PHP || 'php', [], { encoding:'utf8', input:`<?php
         define('ABSPATH', __DIR__);
         function esc_html($s) { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); }
@@ -20,21 +20,22 @@ const render = (layout = 'inline', optOut = false) => {
         $appearance=${JSON.stringify(optOut ? 'dark' : 'light')};
         $compact=${optOut ? 'true' : 'false'};
         $settings=['title'=>'Cookie 與隱私偏好','description'=>'Cookie 分類','reject'=>'拒絕非必要','accept'=>'同意全部','preferences'=>'偏好設定','save'=>'儲存偏好'];
+        $settings['reopen']=${JSON.stringify(linkOnly ? 'link' : 'floating')};
         $url='/privacy';
         require ${JSON.stringify(path.join(moduleDir, 'templates/consent-banner.php').replaceAll('\\', '/'))};
     `});
     assert.equal(result.status, 0, result.stderr);
     return '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/consent.css"></head><body>' + result.stdout +
-        '<form><label>結帳姓名<input name="checkout-name"></label></form>' +
+        '<form><label>結帳姓名<input name="checkout-name"></label></form><footer><a href="#wu-cookie-preferences"><span>Cookie 文字連結</span></a><a href="#other">其他連結</a></footer>' +
         '<script>window.wutmAtmPrivacy=' + JSON.stringify({url:endpoint,page:{kind:'page'}}) + '</script>' +
         '<script src="/events.js"></script><script src="/consent.js"></script></body></html>';
 };
 
 const external = /www\.googletagmanager\.com|connect\.facebook\.net/;
-async function browserVisitor(browser, layout = 'inline', optOut = false, width = 390, delay = 0, matching = false, gtmMode = 'both', failGtm = false) {
+async function browserVisitor(browser, layout = 'inline', optOut = false, width = 390, delay = 0, matching = false, gtmMode = 'both', failGtm = false, linkOnly = false) {
     const context = await browser.newContext({ viewport:{width,height:844} });
     const page = await context.newPage();
-    const fixture = native ? '' : render(layout,optOut);
+    const fixture = native ? '' : render(layout,optOut,linkOnly);
     let state = {chosen:false, defaults:optOut, analytics:optOut, marketing:optOut,
         tags:optOut ? {ga4:'G-FIXTURE',ads:'AW-123456',pixel:'123456789',visit:true} : {}, csrf:'fixture', expires:0};
     const scripts = [];
@@ -80,6 +81,39 @@ async function browserVisitor(browser, layout = 'inline', optOut = false, width 
     const browser = await chromium.launch({executablePath:process.env.WUTM_TEST_CHROME,headless:true});
     try {
         if (!native) {
+            for (const width of [390, 1440]) {
+                for (const optOut of [false, true]) {
+                    const v = await browserVisitor(browser, 'center', optOut, width, 0, false, 'both', false, true);
+                    await v.page.goto(base.href);
+                    const modal = v.page.locator('#wutm-atm-privacy-dialog');
+                    const notice = v.page.locator('#wutm-atm-privacy');
+                    const launcher = v.page.locator('.wutm-atm-privacy-launcher');
+                    if (!optOut) {
+                        await notice.waitFor();
+                        await notice.getByRole('button', {name:'拒絕非必要'}).click();
+                        await notice.waitFor({state:'hidden'});
+                    }
+                    assert(!(await launcher.isVisible()), 'Link mode never overlays mobile or desktop navigation.');
+                    await v.page.getByText('Cookie 文字連結', {exact:true}).click();
+                    await modal.waitFor();
+                    const saves = v.api.filter(op => op === 'save').length;
+                    await modal.getByRole('button', {name:'關閉偏好設定'}).click();
+                    assert.equal(v.api.filter(op => op === 'save').length, saves, 'Opening and closing never changes consent.');
+                    assert(await v.page.getByRole('link', {name:'Cookie 文字連結'}).evaluate(el => document.activeElement === el));
+                    await v.page.getByRole('link', {name:'Cookie 文字連結'}).press('Enter');
+                    await modal.waitFor();
+                    await modal.getByRole('button', {name:'拒絕非必要'}).click();
+                    await modal.waitFor({state:'hidden'});
+                    assert(!(await launcher.isVisible()));
+                    await v.page.goto(base.href + '#wu-cookie-preferences');
+                    await modal.waitFor();
+                    await modal.getByRole('button', {name:'關閉偏好設定'}).click();
+                    await v.page.reload();
+                    await modal.waitFor();
+                    assert(!(await launcher.isVisible()));
+                    await v.context.close();
+                }
+            }
             const matching = await browserVisitor(browser, 'inline', false, 390, 0, true);
             const guest = matching.page;
             const writeCookie = () => {

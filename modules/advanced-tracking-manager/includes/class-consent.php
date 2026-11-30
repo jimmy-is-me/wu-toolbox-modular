@@ -14,7 +14,7 @@ final class WUTM_ATM_Consent {
         $gtm = $saved['gtm'] ?? '';
         $saved['gtm'] = is_string($gtm) && isset(self::gtm_categories()[$gtm]) ? $gtm : 'both';
         return wp_parse_args($saved, [
-            'enabled'=>false, 'policy'=>'', 'days'=>180, 'url'=>'',
+            'enabled'=>false, 'policy'=>'', 'days'=>180, 'url'=>'', 'reopen'=>'floating',
             'layout'=>'inline', 'appearance'=>'light', 'first_visit'=>!empty($saved['enabled']) ? 'opt_out' : 'opt_in',
             'default_analytics'=>true, 'default_marketing'=>true,
             'title'=>'Cookie 與隱私偏好',
