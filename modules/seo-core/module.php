@@ -55,7 +55,6 @@ if ( ! class_exists( 'Wumetax_SEO_Core_v120' ) ) {
 			self::enhancement_init();
 			self::technical_init();
 			self::management_init();
-			self::search_console_init();
 			self::dashboard_init();
 			self::indexnow_init();
 			add_action( 'admin_menu', [ __CLASS__, 'admin_menu' ] );

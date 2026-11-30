@@ -1,6 +1,8 @@
 <?php
 if ( !defined( 'WP_CLI' ) || getenv( 'WUTM_MEDIA_INTEGRATION' ) !== '1' || DB_NAME !== 'wci_fixture' ) throw new RuntimeException( 'Disposable fixture only' );
 require_once dirname(__DIR__) . '/modules/seo-core/module.php';
+seo421_assert( seo421_call( 'google_scope' ) === '', 'SEO Core alone does not load Search Console' );
+require_once dirname(__DIR__) . '/modules/seo-search-console/module.php';
 
 function seo421_assert( $ok, $reason ) { if (!$ok) throw new RuntimeException( $reason ); }
 function seo421_call( $name, ...$args ) { return ( new ReflectionMethod( Wumetax_SEO_Core_v120::class, $name ) )->invoke( null,...$args ); }
