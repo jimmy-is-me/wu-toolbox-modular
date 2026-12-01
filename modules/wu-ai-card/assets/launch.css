@@ -1,0 +1,42 @@
+/* Scoped launch-card presentation. No email demo content or third-party fonts. */
+.wu-aic-page-body{background:#e9eaee;padding:40px 16px}
+.wu-aic-container{max-width:600px;border-radius:18px;box-shadow:0 16px 56px #16161612;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft JhengHei",sans-serif;line-height:1.65;text-align:start}
+.wu-aic-container *{box-sizing:border-box}
+.wu-aic-container :is(a,button){overflow-wrap:anywhere}
+.wu-aic-container :is(a,button):focus-visible{outline:2px solid var(--wu-aic-accent,#2f5bff);outline-offset:4px}
+.wu-aic-container .wu-aic-header{height:150px;padding:24px 32px 0;background:radial-gradient(ellipse at 12% 0%,#ff5a2c 0%,#ff3b6b 52%,#ff88a6 100%);overflow:hidden}
+.wu-aic-vignette{max-width:420px;height:150px;margin:0 auto;border:1px solid #ffffff80;border-radius:12px 12px 0 0;background:#fffffff2;box-shadow:0 8px 30px #16161618;transform:rotate(-2deg)}
+.wu-aic-chrome{display:flex;gap:5px;align-items:center;height:28px;padding:0 12px;border-bottom:1px solid #1616160d}
+.wu-aic-chrome i{height:5px;width:5px;border-radius:50%;background:#16161630}
+.wu-aic-vignette-body{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:18px}
+.wu-aic-vignette-body>span{height:68px;border-radius:8px;background:repeating-linear-gradient(to bottom,#1616160d 0 5px,transparent 5px 17px)}
+.wu-aic-vignette-body>span:last-child{background:linear-gradient(145deg,#2f5bff18,#f4f5f7);border-bottom:12px solid #2f5bff}
+.wu-aic-container .wu-aic-body{padding:0 32px 28px;text-align:start}
+.wu-aic-container .wu-aic-avatar{width:64px;height:64px;margin:-28px 0 20px;border-radius:16px;position:relative;box-shadow:0 6px 20px #16161614}
+.wu-aic-container .wu-aic-name{font-family:Sora,Inter,system-ui,sans-serif;font-size:34px;font-weight:800;line-height:1.12;letter-spacing:-.02em;overflow-wrap:anywhere;margin:0 0 12px}
+.wu-aic-container .wu-aic-title{line-height:1.6;font-size:15px;margin:0 0 24px}
+.wu-aic-container .wu-aic-bio{font-size:15px;line-height:1.85;padding:20px;border-radius:14px;margin-bottom:24px;overflow-wrap:anywhere}
+.wu-aic-container .wu-aic-blocks{gap:18px}
+.wu-aic-container .wu-aic-block-cta,.wu-aic-container .wu-aic-contact-link{border-radius:999px;padding:13px 22px;box-shadow:0 6px 18px #2f5bff28;font-size:15px;line-height:1.5}
+.wu-aic-container .wu-aic-block-cta:after,.wu-aic-container .wu-aic-contact-link:after{content:" →";display:inline-block;margin-inline-start:8px}
+.wu-aic-container .wu-aic-block-link{border-radius:999px;background:transparent;padding:12px 20px;font-weight:600;line-height:1.5}
+.wu-aic-container .wu-aic-content-card,.wu-aic-container .wu-aic-block-image_link{padding:14px;gap:16px;border-radius:16px;box-shadow:0 3px 16px #16161608}
+.wu-aic-container .wu-aic-content-card img,.wu-aic-container .wu-aic-block-image_link img{width:76px;height:76px;flex-basis:76px;border-radius:12px}
+.wu-aic-container .wu-aic-content-card-title{font-family:Sora,Inter,system-ui,sans-serif;font-size:18px;font-weight:700;letter-spacing:-.02em;overflow-wrap:anywhere}
+.wu-aic-container .wu-aic-content-card-meta{font-size:13px}
+.wu-aic-container .wu-aic-block-heading{font-family:Sora,Inter,system-ui,sans-serif;font-size:19px;letter-spacing:-.02em;margin:6px 0 0}
+.wu-aic-container .wu-aic-block-html{overflow-wrap:anywhere;max-width:100%}
+.wu-aic-container .wu-aic-block-html :is(img,video,iframe){max-width:100%}
+.wu-aic-container .wu-aic-block-html pre{overflow:auto;max-width:100%}
+.wu-aic-container .wu-aic-tools{margin:28px -32px -28px;padding:24px 24px 28px;background:#161616;gap:10px}
+.wu-aic-share-title{width:100%;text-align:center;font-family:Sora,Inter,system-ui,sans-serif;font-size:20px;font-weight:700;color:#fff;margin:0 0 6px;letter-spacing:-.02em}
+.wu-aic-container .wu-aic-tool-btn{border-radius:999px;background:transparent;border:1px solid #ffffff50;color:#fff;padding:11px 18px;font:inherit;font-size:13px}
+.wu-aic-container .wu-aic-tool-btn[data-wu-aic-action=copy-ai]{background:var(--wu-aic-accent,#2f5bff);border-color:transparent;box-shadow:0 6px 18px #2f5bff28}
+.wu-aic-container .wu-aic-tool-btn:hover,.wu-aic-container .wu-aic-tool-btn.is-copied{color:#fff;background:#30323a;border-color:#ffffff80}
+.wu-aic-container .wu-aic-qrcode-box:not([hidden]){position:relative;margin-top:42px;border:1px solid #e9eaee}
+.wu-aic-floating-popup{width:min(420px,calc(100vw - 32px))!important;max-height:calc(100dvh - 130px)!important;scrollbar-width:thin!important;scrollbar-color:#b8bec9 transparent!important}
+.wu-aic-floating-popup .wu-aic-header{height:126px;padding:20px 24px 0}
+.wu-aic-floating-popup .wu-aic-name{font-size:28px}
+.wu-aic-dark .wu-aic-header{border-bottom:1px solid #ffffff18}
+@media(max-width:600px){.wu-aic-page-body{padding:16px 10px}.wu-aic-container .wu-aic-body{padding:0 20px 24px}.wu-aic-container .wu-aic-name{font-size:28px}.wu-aic-container .wu-aic-header{height:126px;padding:20px 24px 0}.wu-aic-container .wu-aic-bio{padding:16px}.wu-aic-container .wu-aic-tools{margin:24px -20px -24px;padding:22px 16px 24px}.wu-aic-container .wu-aic-content-card img{width:60px;height:60px;flex-basis:60px}.wu-aic-container .wu-aic-content-card-title{font-size:16px}.wu-aic-floating-popup{max-height:calc(100dvh - 105px)!important}}
+@media(prefers-reduced-motion:reduce){.wu-aic-container *,.wu-aic-floating-btn,.wu-aic-floating-popup{transition:none!important;transform:none!important}}

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WU AI Card
  * Description: 自訂 AI 品牌資訊卡：基本資料、內容區塊、配色主題、全站浮動按鈕、AI 參考資料複製與 QR Code 分享。
- * Version: 1.2.4
+ * Version: 1.3.0
  * Author: WU
  * Plugin URI: https://wumetax.com/
  * Text Domain: wu-ai-card
@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-defined( 'WU_AIC_VERSION' ) || define( 'WU_AIC_VERSION', '1.2.4' );
+defined( 'WU_AIC_VERSION' ) || define( 'WU_AIC_VERSION', '1.3.0' );
 defined( 'WU_AIC_OPTION' ) || define( 'WU_AIC_OPTION', 'wu_aic_data' );
 defined( 'WU_AIC_SLUG' ) || define( 'WU_AIC_SLUG', 'wu-ai-card' );
 
@@ -29,7 +29,7 @@ function wu_aic_get_defaults() {
         'avatar'          => '',
         'bio'             => '這張卡片彙整品牌介紹、服務連結與聯絡方式，方便快速瀏覽。卡片本身不提供即時 AI 對話；複製品牌資料後，可交由你使用的 AI 工具參考。',
         'support_url'     => '',
-        'theme'           => 'green',
+        'theme'           => 'launch',
         'dark_mode'       => '0',
         'enable_floating' => '1',
         'enable_send_ai'  => '1',
@@ -127,6 +127,7 @@ add_action( 'update_option_' . WU_AIC_OPTION, 'wu_aic_after_option_update', 10, 
 /* 8 組配色主題 */
 function wu_aic_color_themes() {
     return [
+        'launch' => [ '#2f5bff', '#ff5a2c' ],
         'blue'   => [ '#4A90E2', '#50E3C2' ],
         'purple' => [ '#7B61FF', '#B98BFF' ],
         'green'  => [ '#1FAA59', '#7CE495' ],
@@ -441,7 +442,7 @@ function wu_aic_settings_page() {
                             <label style="display:inline-block;margin:4px 14px 4px 0;">
                                 <input type="radio" name="<?php echo esc_attr( WU_AIC_OPTION ); ?>[theme]" value="<?php echo esc_attr( $key ); ?>" <?php checked( $opt['theme'], $key ); ?>>
                                 <span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:<?php echo esc_attr( $colors[0] ); ?>;vertical-align:middle;"></span>
-                                <?php echo esc_html( $key ); ?>
+                                <?php echo esc_html( $key === 'launch' ? 'Launch 鈷藍' : $key ); ?>
                             </label>
                         <?php endforeach; ?>
                     </td>
@@ -854,9 +855,9 @@ function wu_aic_enqueue_assets() {
     $is_dark = $opt['dark_mode'] === '1';
 
     $bg      = $is_dark ? '#1f2430' : '#ffffff';
-    $text    = $is_dark ? '#f1f1f1' : '#2c3e50';
+    $text    = $is_dark ? '#f1f1f1' : '#161616';
     $subtext = $is_dark ? '#b8bcc8' : '#7f8c8d';
-    $bio_bg  = $is_dark ? '#2a3040' : '#f8f9fa';
+    $bio_bg  = $is_dark ? '#2a3040' : '#f4f5f7';
     $border  = $is_dark ? 'rgba(255,255,255,.10)' : 'rgba(0,0,0,.08)';
 
     $css = "
@@ -869,6 +870,7 @@ function wu_aic_enqueue_assets() {
         }
         .wu-aic-page-body *{box-sizing:border-box;}
         .wu-aic-container{
+            --wu-aic-accent:{$c1};
             width:100%;
             max-width:380px;
             background:{$bg};
@@ -991,6 +993,7 @@ function wu_aic_enqueue_assets() {
         }
     ";
 
+    $css .= file_get_contents( __DIR__ . '/assets/launch.css' );
     wp_register_style( 'wu-aic-style', false, [], WU_AIC_VERSION );
     wp_enqueue_style( 'wu-aic-style' );
     wp_add_inline_style( 'wu-aic-style', $css );
@@ -1359,8 +1362,8 @@ function wu_aic_shortcode( $atts = [] ) {
 
     ob_start();
     ?>
-    <div class="wu-aic-container" id="<?php echo esc_attr( $instance_id ); ?>" data-wu-aic-mode="<?php echo esc_attr( $atts['mode'] ); ?>">
-        <div class="wu-aic-header"></div>
+    <div class="wu-aic-container<?php echo $opt['dark_mode'] === '1' ? ' wu-aic-dark' : ''; ?>" id="<?php echo esc_attr( $instance_id ); ?>" data-wu-aic-mode="<?php echo esc_attr( $atts['mode'] ); ?>">
+        <div class="wu-aic-header" aria-hidden="true"><div class="wu-aic-vignette"><span class="wu-aic-chrome"><i></i><i></i><i></i></span><span class="wu-aic-vignette-body"><span></span><span></span></span></div></div>
         <div class="wu-aic-body">
             <?php echo $avatar_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
             <h3 class="wu-aic-name"><?php echo $name; ?></h3>
@@ -1376,7 +1379,7 @@ function wu_aic_shortcode( $atts = [] ) {
             <?php endif; ?>
 
             <?php if ( $opt['enable_send_ai'] === '1' || $opt['enable_qrcode'] === '1' ) : ?>
-                <div class="wu-aic-tools">
+                <div class="wu-aic-tools"><p class="wu-aic-share-title">分享品牌資訊</p>
                     <?php if ( $opt['enable_send_ai'] === '1' ) : ?>
                         <button
                             type="button"

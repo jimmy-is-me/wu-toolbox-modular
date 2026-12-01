@@ -11,6 +11,21 @@
     var reduced = window.matchMedia('(prefers-reduced-motion:reduce)');
     var cursor, ring, dot, point, ringPoint, previousTime;
     var frame = 0;
+    var nativeTarget, nativeStyle;
+    function restoreNative() {
+        if (!nativeTarget) return;
+        if (nativeStyle.value) nativeTarget.style.setProperty('cursor', nativeStyle.value, nativeStyle.priority);
+        else nativeTarget.style.removeProperty('cursor');
+        nativeTarget = null;
+    }
+    function nativeFallback(target) {
+        var field = target && target.closest && target.closest(native);
+        if (!field || (preview && !preview.contains(target))) return;
+        nativeTarget = target;
+        nativeStyle = {value:target.style.getPropertyValue('cursor'), priority:target.style.getPropertyPriority('cursor')};
+        var text = field.matches('textarea,[contenteditable],input:not([type]),input[type="text"],input[type="search"],input[type="email"],input[type="url"],input[type="tel"],input[type="password"],input[type="number"]');
+        target.style.setProperty('cursor', text ? 'text' : 'default', 'important');
+    }
     var clickable = 'a[href],button,[role="button"],summary,label[for],input[type="button"],input[type="submit"],input[type="reset"],input[type="checkbox"],input[type="radio"],.wp-block-button__link,.wp-element-button,.ct-button';
     var native = 'input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]),textarea,select,[contenteditable]:not([contenteditable="false"]),iframe,embed,object';
 
@@ -22,6 +37,7 @@
     }
 
     function hide() {
+        restoreNative();
         if (frame) cancelAnimationFrame(frame);
         frame = 0;
         point = ringPoint = null;
@@ -64,7 +80,7 @@
     function animate(time) {
         frame = 0;
         if (!point) return;
-        var amount = 1 - Math.exp(-Math.max(0, time - previousTime) / 85);
+        var amount = 1 - Math.exp(-Math.max(0, time - previousTime) / 42);
         previousTime = time;
         ringPoint.x += (point.x - ringPoint.x) * amount;
         ringPoint.y += (point.y - ringPoint.y) * amount;
@@ -84,8 +100,10 @@
         if (!mouse.matches || event.pointerType !== 'mouse' || document.hidden || document.fullscreenElement
             || !canTrack(event.target) || !mount()) {
             hide();
+            nativeFallback(event.target);
             return;
         }
+        restoreNative();
         var samples = event.getCoalescedEvents ? event.getCoalescedEvents() : [];
         var last = samples.length ? samples[samples.length - 1] : event;
         point = { x:last.clientX, y:last.clientY };
@@ -113,7 +131,7 @@
     document.addEventListener('pointermove', track, { passive:true, capture:true });
     document.addEventListener('pointerover', track, { passive:true, capture:true });
     document.addEventListener('pointerout', function (event) {
-        if (!canTrack(event.relatedTarget)) hide();
+        if (!canTrack(event.relatedTarget)) { hide(); nativeFallback(event.relatedTarget); }
     }, { passive:true, capture:true });
     ['pointercancel', 'mouseleave', 'dragstart', 'visibilitychange', 'fullscreenchange'].forEach(function (name) {
         document.addEventListener(name, hide, { passive:true });

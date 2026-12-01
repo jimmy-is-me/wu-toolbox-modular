@@ -9,6 +9,10 @@ WordPress 工具箱的模組化版本。每個功能都是獨立檔案，只有�
 - `modules/<slug>/module.php`：一個功能一個模組，保留原功能的設定與相容性
 - `docs/MODULES.md`：功能與相依性清單
 
+## v4.4.3
+
+自訂網站鼠標補上欄位原生游標回退，外環改為 28px、互動 42px，跟隨時間常數降至 42ms。AI 品牌資訊卡新增珊瑚漸層與 Launch 鈷藍風格，原有資料、配色與分享功能保留。操作與驗證見 [游標與 AI 卡片](docs/CURSOR-AI-CARD-4.4.3.md)。
+
 ## v4.4.2
 
 AI 連接器 FAQ 改為 #141C2B 重點色手風琴，提供單項／多項展開，並依可見問答輸出 FAQPage JSON-LD。舊 `_sac_faq_list` 不需重新匯入。文章目錄支援分層與各自收合子章節。後台 `wu-seo-tools` 更名為「SEO 診斷與工具」。操作及驗證見 [FAQ 與文章目錄](docs/FAQ-TOC-4.4.2.md)。

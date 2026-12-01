@@ -7,13 +7,13 @@ const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '..');
 const html = mode => execFileSync(process.env.PHP_BINARY || 'php', ['tests/interface-fixture.php', mode], { cwd:root }).toString();
 (async () => {
-  const fixtures = Object.fromEntries(['faq','cursor','transition'].map(mode => [mode,html(mode)]));
+  const fixtures = Object.fromEntries(['faq','cursor','cursor-preview','transition'].map(mode => [mode,html(mode)]));
   const server = http.createServer((req,res) => {
     if (/^\/assets\/(?:js|css)\/[a-z-]+\.(?:js|css)$/.test(req.url)) {
       res.setHeader('Content-Type', req.url.endsWith('.js') ? 'text/javascript' : 'text/css');
       return res.end(fs.readFileSync(path.join(root, req.url)));
     }
-    const mode = req.url.startsWith('/faq') ? 'faq' : req.url.startsWith('/cursor') ? 'cursor' : 'transition';
+    const mode = req.url.startsWith('/preview') ? 'cursor-preview' : req.url.startsWith('/faq') ? 'faq' : req.url.startsWith('/cursor') ? 'cursor' : 'transition';
     res.setHeader('Content-Type','text/html; charset=utf-8');
     setTimeout(() => res.end(fixtures[mode]), req.url === '/slow/' ? 700 : 0);
   });
@@ -67,8 +67,8 @@ const html = mode => execFileSync(process.env.PHP_BINARY || 'php', ['tests/inter
       dispatch(500,350);
       return ['.wutm-cursor-dot','.wutm-cursor-ring'].map(selector=>document.querySelector(selector).getBoundingClientRect().x);
     });
-    assert.deepEqual(snap,[496,580],'Dot reacts immediately while the ring remains independent');
-    await page.waitForFunction(()=>Math.abs(document.querySelector('.wutm-cursor-ring').getBoundingClientRect().left-480)<0.15);
+    assert.deepEqual(snap,[496,586],'Dot reacts immediately while the ring remains independent');
+    await page.waitForFunction(()=>Math.abs(document.querySelector('.wutm-cursor-ring').getBoundingClientRect().left-486)<0.15);
     await page.evaluate(()=>{
       const button=document.createElement('button');
       button.id='late-cursor-button';
@@ -76,7 +76,7 @@ const html = mode => execFileSync(process.env.PHP_BINARY || 'php', ['tests/inter
       document.querySelector('main').prepend(button);
     });
     await page.locator('#late-cursor-button').hover();
-    await page.waitForFunction(()=>getComputedStyle(document.querySelector('.wutm-cursor-ring')).width==='68px');
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('.wutm-cursor-ring')).width==='42px');
     assert.equal(await page.locator('.wutm-cursor-dot').evaluate(e=>getComputedStyle(e).width),'8px');
     await page.emulateMedia({reducedMotion:'reduce'});
     await position(600,450);
@@ -91,6 +91,15 @@ const html = mode => execFileSync(process.env.PHP_BINARY || 'php', ['tests/inter
     await position(700,420);
     await page.evaluate(()=>{scrollTo(0,0);document.querySelector('#text').dispatchEvent(new PointerEvent('pointerover',{pointerType:'mouse',bubbles:true}));});
     assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('wutm-cursor-enabled')),false,'Text inputs retain native cursor');
+    assert.equal(await page.locator('#text').evaluate(e=>getComputedStyle(e).cursor),'text');
+    await position(600,400);
+    await page.locator('#text').evaluate(e=>e.style.setProperty('cursor','none','important'));
+    await page.locator('#text').hover();
+    assert.equal(await page.locator('#text').evaluate(e=>getComputedStyle(e).cursor),'text','Theme cursor:none is explicitly overridden');
+    await position(600,400);
+    assert.equal(await page.locator('#text').evaluate(e=>e.style.getPropertyValue('cursor')),'none','Original field style is restored after leaving');
+    await page.locator('#text').evaluate(e=>e.style.removeProperty('cursor'));
+
     await position(600,400);
     await page.evaluate(()=>document.querySelector('#frame').dispatchEvent(new PointerEvent('pointerover',{pointerType:'mouse',bubbles:true})));
     assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('wutm-cursor-enabled')),false,'Iframe does not leave a frozen custom cursor');
