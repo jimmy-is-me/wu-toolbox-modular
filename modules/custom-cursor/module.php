@@ -64,7 +64,7 @@ function wutm_custom_cursor_settings_page(): void {
                 <h2 style="margin-top:0;">鼠標顏色</h2>
                 <section class="wutm-cursor-preview" aria-label="鼠標即時預覽" tabindex="0">
                     <p>即時預覽 · 移動滑鼠查看，顏色調整不需先儲存</p>
-                    <button type="button" class="button">試試互動效果</button><label>輸入欄位回退測試 <input type="text" placeholder="移入或輸入文字"></label>
+                    <button type="button" class="button">試試互動效果</button><label>輸入欄位連續預覽 <input type="text" placeholder="移入或輸入文字"></label><label>下拉欄位 <select><option>選項一</option><option>選項二</option></select></label>
                 </section>
                 <table class="form-table" role="presentation">
                     <tr>

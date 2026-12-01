@@ -89,18 +89,28 @@ const html = mode => execFileSync(process.env.PHP_BINARY || 'php', ['tests/inter
     await position(660,480);
     await page.evaluate(()=>{document.documentElement.style.zoom='';scrollTo(0,500);});
     await position(700,420);
-    await page.evaluate(()=>{scrollTo(0,0);document.querySelector('#text').dispatchEvent(new PointerEvent('pointerover',{pointerType:'mouse',bubbles:true}));});
-    assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('wutm-cursor-enabled')),false,'Text inputs retain native cursor');
-    assert.equal(await page.locator('#text').evaluate(e=>getComputedStyle(e).cursor),'text');
-    await position(600,400);
-    await page.locator('#text').evaluate(e=>e.style.setProperty('cursor','none','important'));
+    await page.evaluate(()=>scrollTo(0,0));
+    await page.locator('#text').evaluate(e=>e.style.setProperty('cursor','text','important'));
+    for (const selector of ['#text','#area','#select','#editable']) {
+      await page.locator(selector).hover();
+      assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('wutm-cursor-visible')),true,'Custom cursor remains visible on '+selector);
+      assert.equal(await page.locator(selector).evaluate(e=>getComputedStyle(e).cursor),'none','Native pointer hidden on '+selector);
+    }
+    await page.locator('#text').click();
+    await page.locator('#text').fill('typing preserved');
+    await page.locator('#text').press('Home');
+    await page.locator('#text').press('Shift+End');
+    assert.equal(await page.locator('#text').evaluate(e=>e.selectionEnd-e.selectionStart),16,'Native text selection preserved');
+    assert.equal(await page.locator('#text').inputValue(),'typing preserved');
+    await page.locator('#area').fill('textarea preserved');
+    await page.locator('#editable').fill('editing preserved');
+    await page.locator('#select').selectOption('two');
+    assert.equal(await page.locator('#select').inputValue(),'two');
     await page.locator('#text').hover();
-    assert.equal(await page.locator('#text').evaluate(e=>getComputedStyle(e).cursor),'text','Theme cursor:none is explicitly overridden');
     await position(600,400);
-    assert.equal(await page.locator('#text').evaluate(e=>e.style.getPropertyValue('cursor')),'none','Original field style is restored after leaving');
+    assert.equal(await page.locator('#text').evaluate(e=>e.style.getPropertyValue('cursor')),'text','Original field style restored on leaving');
+    assert.equal(await page.locator('#text').evaluate(e=>e.style.getPropertyPriority('cursor')),'important');
     await page.locator('#text').evaluate(e=>e.style.removeProperty('cursor'));
-
-    await position(600,400);
     await page.evaluate(()=>document.querySelector('#frame').dispatchEvent(new PointerEvent('pointerover',{pointerType:'mouse',bubbles:true})));
     assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('wutm-cursor-enabled')),false,'Iframe does not leave a frozen custom cursor');
     await position(600,400);
