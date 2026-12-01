@@ -11,23 +11,24 @@
     var reduced = window.matchMedia('(prefers-reduced-motion:reduce)');
     var cursor, ring, dot, point, ringPoint, previousTime;
     var frame = 0;
-    var nativeTarget, nativeStyle;
-    function restoreNative() {
-        if (!nativeTarget) return;
-        if (nativeStyle.value) nativeTarget.style.setProperty('cursor', nativeStyle.value, nativeStyle.priority);
-        else nativeTarget.style.removeProperty('cursor');
-        nativeTarget = null;
+    var fieldTarget, fieldStyle;
+    function restoreField() {
+        if (!fieldTarget) return;
+        if (fieldStyle.value) fieldTarget.style.setProperty('cursor', fieldStyle.value, fieldStyle.priority);
+        else fieldTarget.style.removeProperty('cursor');
+        fieldTarget = null;
     }
-    function nativeFallback(target) {
-        var field = target && target.closest && target.closest(native);
-        if (!field || (preview && !preview.contains(target))) return;
-        nativeTarget = target;
-        nativeStyle = {value:target.style.getPropertyValue('cursor'), priority:target.style.getPropertyPriority('cursor')};
-        var text = field.matches('textarea,[contenteditable],input:not([type]),input[type="text"],input[type="search"],input[type="email"],input[type="url"],input[type="tel"],input[type="password"],input[type="number"]');
-        target.style.setProperty('cursor', text ? 'text' : 'default', 'important');
+    function keepFieldCursor(target) {
+        if (fieldTarget === target) return;
+        restoreField();
+        if (!target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
+        fieldTarget = target;
+        fieldStyle = {value:target.style.getPropertyValue('cursor'), priority:target.style.getPropertyPriority('cursor')};
+        // Only the pointer style changes. Native caret, typing and selection remain intact.
+        target.style.setProperty('cursor', 'none', 'important');
     }
     var clickable = 'a[href],button,[role="button"],summary,label[for],input[type="button"],input[type="submit"],input[type="reset"],input[type="checkbox"],input[type="radio"],.wp-block-button__link,.wp-element-button,.ct-button';
-    var native = 'input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]),textarea,select,[contenteditable]:not([contenteditable="false"]),iframe,embed,object';
+    var native = 'iframe,embed,object';
 
     function syncScale() {
         if (!cursor) return;
@@ -37,7 +38,7 @@
     }
 
     function hide() {
-        restoreNative();
+        restoreField();
         if (frame) cancelAnimationFrame(frame);
         frame = 0;
         point = ringPoint = null;
@@ -100,10 +101,9 @@
         if (!mouse.matches || event.pointerType !== 'mouse' || document.hidden || document.fullscreenElement
             || !canTrack(event.target) || !mount()) {
             hide();
-            nativeFallback(event.target);
             return;
         }
-        restoreNative();
+        keepFieldCursor(event.target);
         var samples = event.getCoalescedEvents ? event.getCoalescedEvents() : [];
         var last = samples.length ? samples[samples.length - 1] : event;
         point = { x:last.clientX, y:last.clientY };
@@ -131,7 +131,7 @@
     document.addEventListener('pointermove', track, { passive:true, capture:true });
     document.addEventListener('pointerover', track, { passive:true, capture:true });
     document.addEventListener('pointerout', function (event) {
-        if (!canTrack(event.relatedTarget)) { hide(); nativeFallback(event.relatedTarget); }
+        if (!canTrack(event.relatedTarget)) hide();
     }, { passive:true, capture:true });
     ['pointercancel', 'mouseleave', 'dragstart', 'visibilitychange', 'fullscreenchange'].forEach(function (name) {
         document.addEventListener(name, hide, { passive:true });

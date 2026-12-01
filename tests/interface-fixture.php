@@ -78,7 +78,7 @@ if ( 'faq' === $mode ) {
 } elseif ( 'cursor-preview' === $mode ) {
     echo '<input id="wutm-cursor-ring" type="color" value="#b7ab98"><input id="wutm-cursor-dot" type="color" value="#b7ab98"><input id="wutm-cursor-hover" type="color" value="#eb5939"><input id="outside" placeholder="Outside preview"><section class="wutm-cursor-preview" style="margin:50px;padding:50px;border:1px solid #ddd"><button id="preview-button">Preview</button><input id="preview-input" style="cursor:none!important" placeholder="Preview input"></section><script src="/assets/js/custom-cursor.js"></script>';
 } elseif ( 'cursor' === $mode ) {
-    echo '<main><a id="link" href="#">連結</a><input id="text" placeholder="輸入"><iframe id="frame" srcdoc="<p>frame</p>"></iframe></main><script src="/assets/js/custom-cursor.js"></script>';
+    echo '<main><a id="link" href="#">連結</a><input id="text" placeholder="輸入"><textarea id="area"></textarea><select id="select"><option value="one">One</option><option value="two">Two</option></select><div id="editable" contenteditable="true">Editable</div><iframe id="frame" srcdoc="<p>frame</p>"></iframe></main><script src="/assets/js/custom-cursor.js"></script>';
 } else {
     Wumetax_Brand_Transition_v220::frontend_markup();
     echo '<a id="fast" href="/fast/">快速頁面</a><a id="slow" href="/slow/">慢速頁面</a><a id="cancel" href="/cancel/">取消導向</a><a id="anchor" href="#section">錨點</a><a id="ajax" class="ajax_add_to_cart" href="/ajax/">AJAX</a><div id="section"></div><script>document.querySelector("#cancel").addEventListener("click",e=>e.preventDefault());document.querySelector("#ajax").addEventListener("click",e=>e.preventDefault());</script><script src="/assets/js/page-transition.js"></script>';
