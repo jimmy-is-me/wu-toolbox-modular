@@ -64,6 +64,7 @@ if ( 'policy' === $mode ) {
 }
 echo '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">';
 if ( 'transition' === $mode ) Wumetax_Brand_Transition_v220::frontend_head();
+if ( 'cursor-preview' === $mode ) wutm_custom_cursor_styles( true );
 if ( 'cursor' === $mode ) {
     foreach ( $hooks['wp_head'] ?? array() as $callback ) if ( $callback instanceof Closure && str_contains( (new ReflectionFunction( $callback ))->getFileName(), 'custom-cursor' ) ) $callback();
 }
@@ -74,6 +75,8 @@ if ( 'faq' === $mode ) {
     echo '<form id="post"><div id="wutm_product_faq_box">';
     wutm_product_faq_render_meta_box( (object) array( 'ID' => 7 ) );
     echo '</div><button id="save">儲存</button></form><script src="/assets/js/product-faq-admin.js"></script>';
+} elseif ( 'cursor-preview' === $mode ) {
+    echo '<input id="wutm-cursor-ring" type="color" value="#b7ab98"><input id="wutm-cursor-dot" type="color" value="#b7ab98"><input id="wutm-cursor-hover" type="color" value="#eb5939"><input id="outside" placeholder="Outside preview"><section class="wutm-cursor-preview" style="margin:50px;padding:50px;border:1px solid #ddd"><button id="preview-button">Preview</button><input id="preview-input" style="cursor:none!important" placeholder="Preview input"></section><script src="/assets/js/custom-cursor.js"></script>';
 } elseif ( 'cursor' === $mode ) {
     echo '<main><a id="link" href="#">連結</a><input id="text" placeholder="輸入"><iframe id="frame" srcdoc="<p>frame</p>"></iframe></main><script src="/assets/js/custom-cursor.js"></script>';
 } else {

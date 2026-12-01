@@ -109,14 +109,14 @@ const render = mode => execFileSync(php, [...phpArgs, 'tests/admin-design.php', 
    const previewButton=await page.locator('.wutm-cursor-preview button').boundingBox();
    await page.mouse.move(previewButton.x+10,previewButton.y+10);
    const ring=page.locator('.wutm-cursor-ring'), dot=page.locator('.wutm-cursor-dot');
-   await page.waitForFunction(()=>getComputedStyle(document.querySelector('.wutm-cursor-ring')).width==='68px');
+   await page.waitForFunction(()=>getComputedStyle(document.querySelector('.wutm-cursor-ring')).width==='42px');
    assert.equal(await dot.evaluate(e=>getComputedStyle(e).width),'8px');
    await page.locator('#wutm-cursor-ring').hover();
    assert.notEqual(await page.locator('#wutm-cursor-ring').evaluate(e=>getComputedStyle(e).cursor),'none');
    assert.equal(await page.locator('.wutm-cursor-preview.wutm-cursor-enabled').count(),0);
    await page.locator('.wutm-cursor-preview p').hover();
    await page.waitForFunction(()=>getComputedStyle(document.querySelector('.wutm-cursor-ring')).borderTopColor==='rgb(17, 34, 51)');
-   assert.equal(await ring.evaluate(e=>getComputedStyle(e).width),'40px');
+   assert.equal(await ring.evaluate(e=>getComputedStyle(e).width),'28px');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'Settings overflow '+width);
    const unchanged=await page.locator('#wutm-cursor-dot').inputValue();assert.equal(unchanged,'#b7ab98');
    if(process.env.WUTM_VISUAL_OUTPUT) await page.screenshot({path:path.join(process.env.WUTM_VISUAL_OUTPUT,'settings-'+width+'.png')});

@@ -64,7 +64,7 @@ function wutm_custom_cursor_settings_page(): void {
                 <h2 style="margin-top:0;">鼠標顏色</h2>
                 <section class="wutm-cursor-preview" aria-label="鼠標即時預覽" tabindex="0">
                     <p>即時預覽 · 移動滑鼠查看，顏色調整不需先儲存</p>
-                    <button type="button" class="button">試試互動效果</button>
+                    <button type="button" class="button">試試互動效果</button><label>輸入欄位回退測試 <input type="text" placeholder="移入或輸入文字"></label>
                 </section>
                 <table class="form-table" role="presentation">
                     <tr>
@@ -104,9 +104,9 @@ function wutm_custom_cursor_styles(bool $preview = false): void {
         .wutm-cursor-visible #wutm-minimal-cursor:popover-open{opacity:1}
         #wutm-minimal-cursor::backdrop{display:none}
         #wutm-minimal-cursor>i{position:absolute;top:0;left:0;display:block;box-sizing:border-box;border-radius:50%;pointer-events:none}
-        #wutm-minimal-cursor .wutm-cursor-ring{width:40px;height:40px;border:1px solid var(--cursor-ring);background:transparent;transition:width 450ms cubic-bezier(.16,1,.3,1),height 450ms cubic-bezier(.16,1,.3,1),border-color 450ms cubic-bezier(.16,1,.3,1),background-color 450ms cubic-bezier(.16,1,.3,1)}
-        #wutm-minimal-cursor .wutm-cursor-dot{width:8px;height:8px;background:var(--cursor-dot);transition:background-color 450ms cubic-bezier(.16,1,.3,1)}
-        #wutm-minimal-cursor.wutm-cursor-hover .wutm-cursor-ring{width:68px;height:68px;border-color:var(--cursor-hover);background-color:color-mix(in srgb,var(--cursor-hover) 6%,transparent)}
+        #wutm-minimal-cursor .wutm-cursor-ring{width:28px;height:28px;border:1px solid var(--cursor-ring);background:transparent;transition:width 180ms cubic-bezier(.16,1,.3,1),height 180ms cubic-bezier(.16,1,.3,1),border-color 180ms cubic-bezier(.16,1,.3,1),background-color 180ms cubic-bezier(.16,1,.3,1)}
+        #wutm-minimal-cursor .wutm-cursor-dot{width:8px;height:8px;border:1px solid rgba(20,28,43,.45);background:var(--cursor-dot);transition:background-color 180ms cubic-bezier(.16,1,.3,1)}
+        #wutm-minimal-cursor.wutm-cursor-hover .wutm-cursor-ring{width:42px;height:42px;border-color:var(--cursor-hover);background-color:color-mix(in srgb,var(--cursor-hover) 6%,transparent)}
         #wutm-minimal-cursor.wutm-cursor-hover .wutm-cursor-dot{background:var(--cursor-hover)}
     }
     @media (prefers-reduced-motion:reduce){#wutm-minimal-cursor>i{transition:none!important}}
