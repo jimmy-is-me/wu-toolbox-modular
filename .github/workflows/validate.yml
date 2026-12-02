@@ -293,6 +293,7 @@ jobs:
           node tests/member-loyalty-center-ui.js
           node tests/login-wireframe-browser.js
           node tests/ai-card-browser.js
+          node tests/timeline-browser.js
           node tests/faq-toc-browser.js
           node tests/admin-design-ui.js
           WUTM_QA_BROWSER="$WUTM_TEST_CHROME" node tests/interface-browser.js

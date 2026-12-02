@@ -46,18 +46,19 @@
         if (cursor) cursor.classList.remove('wutm-cursor-hover');
     }
 
-    function mount() {
+    function mount(target, raise) {
+        var host = target.closest('dialog[open], [popover]:popover-open') || preview || document.body;
         if (!cursor) {
             cursor = document.createElement('span');
             cursor.id = 'wutm-minimal-cursor';
             cursor.setAttribute('aria-hidden', 'true');
             cursor.setAttribute('popover', 'manual');
             cursor.innerHTML = '<i class="wutm-cursor-ring"></i><i class="wutm-cursor-dot"></i>';
-            (preview || document.body).appendChild(cursor);
+            host.appendChild(cursor);
             ring = cursor.firstElementChild;
             dot = cursor.lastElementChild;
             cursor.addEventListener('toggle', function (event) {
-                if (event.newState === 'closed') hide();
+                if (event.newState === 'closed' && !cursor.matches(':popover-open')) hide();
             });
             syncScale();
             var inlineZoom = root.style.zoom + '|' + document.body.style.zoom;
@@ -68,8 +69,14 @@
             observer.observe(root, { attributes:true, attributeFilter:['style'] });
             observer.observe(document.body, { attributes:true, attributeFilter:['style'] });
         }
-        if (!cursor.matches(':popover-open')) {
-            try { cursor.showPopover(); } catch (error) { return false; }
+        try {
+            if (cursor.parentElement !== host || raise) {
+                if (cursor.matches(':popover-open')) cursor.hidePopover();
+                if (cursor.parentElement !== host) host.appendChild(cursor);
+            }
+            if (!cursor.matches(':popover-open')) cursor.showPopover();
+        } catch (error) {
+            return false;
         }
         return cursor.matches(':popover-open');
     }
@@ -97,9 +104,9 @@
         return target && target.closest && (!preview || preview.contains(target)) && !target.closest(native);
     }
 
-    function track(event) {
+    function track(event, raise) {
         if (!mouse.matches || event.pointerType !== 'mouse' || document.hidden || document.fullscreenElement
-            || !canTrack(event.target) || !mount()) {
+            || !canTrack(event.target) || !mount(event.target, raise === true)) {
             hide();
             return;
         }
@@ -128,6 +135,24 @@
             color();
         });
     }
+    // Newly opened top-layer elements can cover an already visible cursor.
+    var layerFrame = 0;
+    function refreshLayer() {
+        if (!point || layerFrame) return;
+        layerFrame = requestAnimationFrame(function () {
+            layerFrame = 0;
+            if (!point) return;
+            var target = document.elementFromPoint(point.x, point.y);
+            track({target:target, clientX:point.x, clientY:point.y, pointerType:'mouse'}, true);
+        });
+    }
+    document.addEventListener('toggle', function (event) {
+        if (event.target !== cursor && event.target.matches('dialog,[popover]')) refreshLayer();
+    }, true);
+    new MutationObserver(function (records) {
+        if (records.some(function (record) { return record.target.matches('dialog'); })) refreshLayer();
+    }).observe(document.documentElement, {subtree:true, attributes:true, attributeFilter:['open']});
+
     document.addEventListener('pointermove', track, { passive:true, capture:true });
     document.addEventListener('pointerover', track, { passive:true, capture:true });
     document.addEventListener('pointerout', function (event) {
