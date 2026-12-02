@@ -290,6 +290,7 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/wutm-admin-tests/node_modules"
           export WUTM_TEST_CHROME="$(node -p "require('playwright').chromium.executablePath()")"
           node tests/member-loyalty-center-ui.js
+          node tests/login-wireframe-browser.js
           node tests/ai-card-browser.js
           node tests/faq-toc-browser.js
           node tests/admin-design-ui.js

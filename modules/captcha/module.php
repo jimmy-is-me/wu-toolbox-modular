@@ -393,6 +393,17 @@ add_action('login_head', function() {
 	echo '<style>.wu-captcha-field{clear:both;margin:18px 0;padding:14px;border:1px solid #dbe4ef;border-radius:12px;background:#f8fafc}.wu-captcha-field label{display:block;font-weight:700;margin-bottom:10px}.wu-captcha-challenge{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.wu-captcha-wrapper{padding:4px;border:1px solid #d7e0ea;border-radius:9px;background:#fff}.wu-captcha-wrapper img{display:block;max-width:100%;height:auto;border-radius:6px}.wu-captcha-refresh-btn{min-height:40px;padding:8px 12px;border:0;border-radius:8px;background:#1677b8;color:#fff;font-weight:600;cursor:pointer}.wu-captcha-field input[type=text]{box-sizing:border-box;width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px}.wu-captcha-field small{display:block;margin-top:7px;color:#64748b}</style>';
 }, 20);
 
+// Shared scoped presentation for login, frontend forms and the settings preview.
+function wu_captcha_wireframe_style() {
+    if (!get_option('wu_captcha_enabled', 0)) return;
+    echo '<style id="wu-captcha-wireframe">' . file_get_contents(__DIR__ . '/wireframe.css') . '</style>';
+}
+add_action('login_head', 'wu_captcha_wireframe_style', 30);
+add_action('wp_head', 'wu_captcha_wireframe_style', 30);
+add_action('admin_footer', function() {
+    if (isset($_GET['page']) && $_GET['page'] === 'wu-captcha') wu_captcha_wireframe_style();
+}, 100);
+
 // ===== Standard Forms Integration =====
 
 add_action('login_form', 'wu_captcha_render_field');
