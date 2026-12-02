@@ -58,6 +58,7 @@ final class WUTM_GitHub_Release_Updater {
         $release_notes = !empty($release['body']) ? wp_kses_post(wpautop($release['body'])) : '';
 
 		$changelog = '
+            <h4>4.4.7</h4><ul><li>免運門檻提示支援 PAYUNi 超商及黑貓物流各實例的金額與免運券條件，並保留 PAYUNi 原有計費規則。</li></ul>
             <h4>4.4.6</h4><ul><li>溫層限制物流新增冷凍商品、物流對應及提示；皆可商品不可混搭冷凍，未設定冷凍物流時禁止結帳。既有常溫與冷藏設定保留。</li></ul>
             <h4>4.4.5</h4><ul><li>登入頁與人機驗證統一為 Slate 白底 Wireframe 風格，加入 40px 格線、56px 操作元件、柔和焦點及手機安全留白；保留登入、OAuth 與驗證流程。</li></ul>
             <h4>4.4.4</h4><ul><li>自訂游標在文字輸入、下拉選單與可編輯內容持續顯示，避免跨欄位切換原生風格造成中斷；保留原生文字插入點、輸入與選值。</li><li>後台預覽新增下拉欄位，保留觸控、iframe、全螢幕及失焦回退。</li></ul>
