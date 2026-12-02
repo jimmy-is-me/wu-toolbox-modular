@@ -126,6 +126,26 @@ const html = mode => execFileSync(process.env.PHP_BINARY || 'php', ['tests/inter
     });
     assert.equal(requested,1,'100 pointer events schedule one animation frame');
     await page.waitForTimeout(40);
+    await page.goto(origin+'/cursor/');
+    await position(600,450);
+    await page.evaluate(()=>{
+      document.body.insertAdjacentHTML('beforeend','<dialog id="intro"><button id="next">下一個</button><dialog id="nested"><button id="close-nested">關閉</button></dialog></dialog>');
+      document.querySelector('#intro').showModal();
+      document.querySelector('#next').onclick=()=>document.querySelector('#nested').showModal();
+      document.querySelector('#close-nested').onclick=()=>document.querySelector('#nested').close();
+    });
+    await page.locator('#next').hover();
+    await page.waitForFunction(()=>document.querySelector('#intro > #wutm-minimal-cursor:popover-open'));
+    await page.locator('#next').click();
+    await page.locator('#close-nested').hover();
+    await page.waitForFunction(()=>document.querySelector('#nested > #wutm-minimal-cursor:popover-open'));
+    await page.locator('#close-nested').click();
+    await page.locator('#next').hover();
+    await page.waitForFunction(()=>document.querySelector('#intro > #wutm-minimal-cursor:popover-open'));
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#intro').evaluate(e=>e.open),false);
+    await position(600,450);
+    assert.equal(await page.locator('body > #wutm-minimal-cursor:popover-open').count(),1);
     const unsupported = await browser.newPage();
     await unsupported.addInitScript(() => { HTMLElement.prototype.showPopover = undefined; });
     await unsupported.goto(origin+'/cursor/');
