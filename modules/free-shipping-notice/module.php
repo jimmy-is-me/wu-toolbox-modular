@@ -53,35 +53,56 @@ function wutm_fs_zero_rate($rate): void {
     else $rate->taxes = $taxes;
 }
 function wutm_fs_threshold($rate): float { $settings=get_option('woocommerce_'.$rate->method_id.'_'.$rate->instance_id.'_settings',[]);return max(0,(float)($rate->method_id==='seven_eleven_pickup'?($settings['free_shipping_threshold']??get_option('wu_woo_711_free_shipping_threshold',0)):($settings['wutm_free_shipping_threshold']??0))); }
-add_filter('woocommerce_package_rates',function($rates,$package){
-    if(is_admin()&&!wp_doing_ajax())return $rates;
-    if(wutm_fs_has_coupon_free_shipping()){
-        foreach($rates as $rate) wutm_fs_zero_rate($rate);
-        return $rates;
-    }
-    $subtotal=wutm_fs_cart_subtotal();
-    foreach($rates as $id=>$rate){
-        if(!in_array($rate->method_id,['flat_rate','local_pickup','seven_eleven_pickup'],true))continue;
-        $threshold=wutm_fs_threshold($rate);
-        if($rate->method_id==='seven_eleven_pickup')continue;
-        if($threshold>0&&$subtotal>=$threshold)wutm_fs_zero_rate($rates[$id]);
+require_once __DIR__ . '/payuni.php';
+
+function wutm_fs_managed_method(string $id): bool {
+    return in_array($id, ['flat_rate', 'local_pickup', 'seven_eleven_pickup'], true);
+}
+
+add_filter('woocommerce_package_rates', function ($rates, $package) {
+    if (is_admin() && !wp_doing_ajax()) return $rates;
+
+    $coupon = wutm_fs_has_coupon_free_shipping();
+    $subtotal = wutm_fs_cart_subtotal();
+    foreach ($rates as $rate) {
+        if (!wutm_fs_managed_method($rate->method_id)) continue;
+        if ($coupon) {
+            wutm_fs_zero_rate($rate);
+            continue;
+        }
+
+        $threshold = wutm_fs_threshold($rate);
+        if ($rate->method_id !== 'seven_eleven_pickup' && $threshold > 0 && $subtotal >= $threshold) {
+            wutm_fs_zero_rate($rate);
+        }
     }
     return $rates;
-},20,2);
-add_filter('woocommerce_cart_shipping_method_full_label',function($label,$rate){
-    $o=wutm_fs_options();
-    if(!$o['enabled']||!in_array($rate->method_id,['flat_rate','local_pickup','seven_eleven_pickup'],true))return $label;
-    if(wutm_fs_has_coupon_free_shipping())$text='已套用免運折價券，目前選擇的運送方式免運費。';
-    else {
-        $threshold=wutm_fs_threshold($rate);if($threshold<=0)return $label;
-        $subtotal=wutm_fs_cart_subtotal();
-        $text=$subtotal>=$threshold?$o['success_text']:str_replace('{amount}',wp_strip_all_tags(wc_price($threshold-$subtotal)),$o['missing_text']);
+}, 20, 2);
+
+add_filter('woocommerce_cart_shipping_method_full_label', function ($label, $rate) {
+    $options = wutm_fs_options();
+    if (!$options['enabled']) return $label;
+
+    if (wutm_fs_is_payuni($rate->method_id)) {
+        $text = wutm_fs_payuni_notice($rate, $options);
+    } elseif (wutm_fs_managed_method($rate->method_id)) {
+        $threshold = wutm_fs_threshold($rate);
+        if (wutm_fs_has_coupon_free_shipping()) {
+            $text = '已套用免運折價券，此運送方式免運費。';
+        } elseif ($threshold > 0) {
+            $subtotal = wutm_fs_cart_subtotal();
+            $text = $subtotal >= $threshold
+                ? $options['success_text']
+                : wutm_fs_missing_text($options, $threshold - $subtotal);
+        }
     }
-    return $label.'<span class="wutm-fs-notice" style="display:block;width:max-content;max-width:100%;margin-top:8px;padding:5px 9px;border-radius:5px;background:'.esc_attr($o['bg_color']).';color:'.esc_attr($o['text_color']).';font-size:13px;font-weight:400">'.esc_html($text).'</span>';
-},10,2);
+
+    if (empty($text)) return $label;
+    return $label . '<span class="wutm-fs-notice" style="display:block;width:max-content;max-width:100%;margin-top:8px;padding:5px 9px;border-radius:5px;background:' . esc_attr($options['bg_color']) . ';color:' . esc_attr($options['text_color']) . ';font-size:13px;font-weight:400">' . esc_html($text) . '</span>';
+}, 10, 2);
 
 add_action('admin_init',function():void{register_setting('wutm_fs_group','wutm_free_shipping_notice',['type'=>'array','sanitize_callback'=>'wutm_fs_sanitize','default'=>wutm_fs_defaults()]);});
 add_action('admin_menu',function():void{add_submenu_page('wu-toolbox-modular','免運門檻提示設定','免運門檻提示','manage_woocommerce','wu-free-shipping-notice','wutm_fs_admin_page');});
 function wutm_fs_admin_page():void{if(!current_user_can('manage_woocommerce'))return;$o=wutm_fs_options();$zones=WC_Shipping_Zones::get_zones();$zones[]=['id'=>0,'zone_name'=>'世界其他地區（預設）'];?>
-<div class="wrap"><h1>免運門檻提示</h1><p class="wutm-module-subtitle">統一管理單一費率、自行取貨及 7-11 超商物流。免運門檻以套用折價券與新會員優惠後的小計計算（不含運費及稅）；商品 NT$2,000 折 NT$100 後為 NT$1,900，尚未達 NT$2,000 免運。若套用「允許免運費」折價券，則目前選擇的運送方式會直接免運。</p><form method="post" action="options.php"><?php settings_fields('wutm_fs_group');?><table class="form-table"><tr><th>顯示免運提示</th><td><label><input type="checkbox" name="wutm_free_shipping_notice[enabled]" value="1" <?php checked($o['enabled']);?>> 在購物車與結帳頁顯示</label></td></tr><tr><th>未達門檻文字</th><td><input class="regular-text" name="wutm_free_shipping_notice[missing_text]" value="<?php echo esc_attr($o['missing_text']);?>"><p class="description"><code>{amount}</code> 會替換成尚差金額。</p></td></tr><tr><th>已達門檻文字</th><td><input class="regular-text" name="wutm_free_shipping_notice[success_text]" value="<?php echo esc_attr($o['success_text']);?>"></td></tr><tr><th>提示背景色</th><td><input type="color" name="wutm_free_shipping_notice[bg_color]" value="<?php echo esc_attr($o['bg_color']);?>"></td></tr><tr><th>提示文字色</th><td><input type="color" name="wutm_free_shipping_notice[text_color]" value="<?php echo esc_attr($o['text_color']);?>"></td></tr></table><?php submit_button('儲存提示設定');?></form>
-<h2>運送方式門檻</h2><p>請點擊各運送方式的「編輯」，即可設定基本運費與新增的「免運門檻」欄位。</p><table class="widefat striped"><thead><tr><th>運送區域</th><th>運送方式</th><th>目前門檻</th><th>設定</th></tr></thead><tbody><?php $found=false;foreach($zones as $zone_data):$zone=new WC_Shipping_Zone((int)$zone_data['id']);foreach($zone->get_shipping_methods() as $method):if(!in_array($method->id,['flat_rate','local_pickup','seven_eleven_pickup'],true))continue;$found=true;$threshold=$method->get_option($method->id==='seven_eleven_pickup'?'free_shipping_threshold':'wutm_free_shipping_threshold', $method->id==='seven_eleven_pickup'?get_option('wu_woo_711_free_shipping_threshold',0):0);$url=admin_url('admin.php?page=wc-settings&tab=shipping&instance_id='.(int)$method->instance_id);?><tr><td><?php echo esc_html($zone->get_zone_name());?></td><td><?php echo esc_html($method->get_title());?></td><td><?php echo $threshold!==''?wp_kses_post(wc_price((float)$threshold)):'未啟用';?></td><td><a class="button" href="<?php echo esc_url($url);?>">編輯運送方式</a></td></tr><?php endforeach;endforeach;if(!$found):?><tr><td colspan="4">尚未找到支援的運送方式。請先啟用 7-11 超商物流，並在 WooCommerce 運送區域新增配送方式。</td></tr><?php endif;?></tbody></table></div><?php }
+<div class="wrap"><h1>免運門檻提示</h1><p class="wutm-module-subtitle">管理單一費率、自行取貨、7-11 超商物流與 PAYUNi 的免運提示。PAYUNi 依各運送方式原有的免運條件及計費金額判斷。免運門檻以套用折價券與新會員優惠後的小計計算（不含運費及稅）；商品 NT$2,000 折 NT$100 後為 NT$1,900，尚未達 NT$2,000 免運。單一費率、自行取貨與原 7-11 超商物流可使用免運折價券。</p><form method="post" action="options.php"><?php settings_fields('wutm_fs_group');?><table class="form-table"><tr><th>顯示免運提示</th><td><label><input type="checkbox" name="wutm_free_shipping_notice[enabled]" value="1" <?php checked($o['enabled']);?>> 在購物車與結帳頁顯示</label></td></tr><tr><th>未達門檻文字</th><td><input class="regular-text" name="wutm_free_shipping_notice[missing_text]" value="<?php echo esc_attr($o['missing_text']);?>"><p class="description"><code>{amount}</code> 會替換成尚差金額。</p></td></tr><tr><th>已達門檻文字</th><td><input class="regular-text" name="wutm_free_shipping_notice[success_text]" value="<?php echo esc_attr($o['success_text']);?>"></td></tr><tr><th>提示背景色</th><td><input type="color" name="wutm_free_shipping_notice[bg_color]" value="<?php echo esc_attr($o['bg_color']);?>"></td></tr><tr><th>提示文字色</th><td><input type="color" name="wutm_free_shipping_notice[text_color]" value="<?php echo esc_attr($o['text_color']);?>"></td></tr></table><?php submit_button('儲存提示設定');?></form>
+<h2>運送方式門檻</h2><p>請點擊「編輯運送方式」管理免運門檻。PAYUNi 顯示該物流實例的原有條件。</p><table class="widefat striped"><thead><tr><th>運送區域</th><th>運送方式</th><th>目前門檻</th><th>設定</th></tr></thead><tbody><?php $found=false;foreach($zones as $zone_data):$zone=new WC_Shipping_Zone((int)$zone_data['id']);foreach($zone->get_shipping_methods() as $method):if(!wutm_fs_managed_method($method->id)&&!wutm_fs_is_payuni($method->id))continue;$found=true;$threshold=$method->get_option($method->id==='seven_eleven_pickup'?'free_shipping_threshold':'wutm_free_shipping_threshold', $method->id==='seven_eleven_pickup'?get_option('wu_woo_711_free_shipping_threshold',0):0);$url=admin_url('admin.php?page=wc-settings&tab=shipping&instance_id='.(int)$method->instance_id);?><tr><td><?php echo esc_html($zone->get_zone_name());?></td><td><?php echo esc_html($method->get_title());?></td><td><?php echo wutm_fs_is_payuni($method->id) ? wp_kses_post(wutm_fs_payuni_summary($method)) : ((float)$threshold > 0 ? wp_kses_post(wc_price((float)$threshold)) : '未啟用');?></td><td><a class="button" href="<?php echo esc_url($url);?>">編輯運送方式</a></td></tr><?php endforeach;endforeach;if(!$found):?><tr><td colspan="4">尚未找到支援的運送方式。請先啟用 7-11 超商物流，並在 WooCommerce 運送區域新增配送方式。</td></tr><?php endif;?></tbody></table></div><?php }

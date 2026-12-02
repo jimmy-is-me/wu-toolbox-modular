@@ -96,18 +96,28 @@ abstract class ShippingBase extends \WC_Shipping_Method {
 	private function has_met_min_amount() {
 		$has_met_min_amount = false;
 
-		$total = WC()->cart->get_displayed_subtotal();
-		if ( WC()->cart->display_prices_including_tax() ) {
-			$total = $total - WC()->cart->get_discount_tax();
-		}
-
-		$total = round( $total, wc_get_price_decimals() );
-
+		$total = $this->free_shipping_subtotal();
 		if ( $total >= $this->free_shipping_min_amount ) {
 			$has_met_min_amount = true;
 		}
 
 		return $has_met_min_amount;
+	}
+
+	/** The amount used by PAYUNi itself, including its existing tax treatment. */
+	public function free_shipping_subtotal(): float {
+		$total = WC()->cart->get_displayed_subtotal();
+		if ( WC()->cart->display_prices_including_tax() ) {
+			$total = $total - WC()->cart->get_discount_tax();
+		}
+
+		return round( $total, wc_get_price_decimals() );
+
+	}
+
+	/** Read the same coupon eligibility used by the shipping charge. */
+	public function free_shipping_coupon_applied(): bool {
+		return $this->has_free_shipping_coupon();
 	}
 
 	/**

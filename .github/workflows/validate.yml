@@ -37,6 +37,7 @@ jobs:
           php tests/module-access.php
           php tests/search-console-service.php
           php tests/license-domain-migration.php
+          php tests/free-shipping-payuni.php
           php tests/shipping-temperature.php
           php tests/shipping-temperature.php no-woocommerce
           php tests/product-unpublish.php
