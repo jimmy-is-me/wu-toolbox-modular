@@ -81,7 +81,7 @@
     },
     "src/Providers/ShippingBase.php": {
         "source_sha256": "eb405691f9bd5510d3b5935d8f17db07922c2a537c828a589108e6f173e984f4",
-        "bundled_sha256": "eb405691f9bd5510d3b5935d8f17db07922c2a537c828a589108e6f173e984f4",
+        "bundled_sha256": "8d3865c0d41018d669de2c4c214e023e44533ec5c70a8b021f06a2ba53c85562",
         "adaptation": "unchanged"
     },
     "src/Providers/TCat/HDFrozen.php": {
