@@ -4,10 +4,10 @@ define('WUTM_VERSION','fixture');define('WUTM_URL','https://fixture.test/plugin/
 require dirname(__DIR__).'/core/admin-design.php';require dirname(__DIR__).'/modules/shipping-temperature/module.php';
 function stt_verify($ok,$message){if(!$ok)throw new RuntimeException($message);}
 add_filter('pre_http_request',static fn()=>new WP_Error('fixture','No external requests'));
-$saved=[];foreach(['stt_room_methods','stt_cold_methods'] as $key)$saved[$key]=get_option($key,null);
+$saved=[];foreach(['stt_room_methods','stt_cold_methods','stt_frozen_methods'] as $key)$saved[$key]=get_option($key,null);
 WC()->initialize_session();WC()->initialize_cart();WC()->cart->empty_cart();$products=[];$zone=null;
 try {
-    foreach(['all','room','cold'] as $temp){$product=new WC_Product_Simple();$product->set_name('WU '.$temp);$product->set_regular_price(100);$product->update_meta_data('_shipping_temperature',$temp);$product->save();$products[$temp]=$product;}
+    foreach(['all','room','cold','frozen'] as $temp){$product=new WC_Product_Simple();$product->set_name('WU '.$temp);$product->set_regular_price(100);$product->update_meta_data('_shipping_temperature',$temp);$product->save();$products[$temp]=$product;}
     $room=$products['room'];$cold=$products['cold'];
     $zone=new WC_Shipping_Zone();$zone->set_zone_name('Temperature fixture');$zone->add_location('TW','country');$zone->save();
     $room_id=$zone->add_shipping_method('flat_rate');$cold_id=$zone->add_shipping_method('flat_rate');
@@ -28,6 +28,17 @@ try {
     $changed=WC()->cart->get_shipping_packages()[0];stt_verify($changed!==$package,'Native package cache key changes after edit');
     $result=WC()->shipping()->calculate_shipping_for_package($changed,0);stt_verify(array_keys($result['rates'])===['flat_rate:'.$room_id],'Cached rates switch to room after product edit');
     stt_verify(strpos(WUTM_Shipping_Temperature::notice_fragment([])['.wutm-stt-cart-notice'],'常溫')!==false,'AJAX checkout temperature notice refreshes');
+    WC()->cart->empty_cart(); wc_clear_notices(); update_option('stt_frozen_methods',[]);
+    WC()->cart->add_to_cart($products['frozen']->get_id());
+    $frozen_package=WC()->cart->get_shipping_packages()[0];
+    $frozen_rates=WC()->shipping()->calculate_shipping_for_package($frozen_package,0);
+    stt_verify($frozen_rates['rates']===[],'Native frozen shipping fails closed without mapping');
+    do_action('woocommerce_check_cart_items');stt_verify(wc_has_notice(WUTM_Shipping_Temperature::FROZEN_UNAVAILABLE,'error'),'Native unmapped frozen checkout blocked');
+    $frozen_errors=new WP_Error();do_action('woocommerce_store_api_cart_errors',$frozen_errors,WC()->cart);stt_verify($frozen_errors->has_errors(),'Store API unmapped frozen checkout blocked');
+    stt_verify(!apply_filters('woocommerce_add_to_cart_validation',true,$products['all']->get_id(),1),'Native flexible plus frozen is blocked');
+    update_option('stt_frozen_methods',['flat_rate:'.$cold_id]);
+    $mapped_package=WC()->cart->get_shipping_packages()[0];stt_verify($mapped_package!==$frozen_package,'Native frozen mapping changes cache');
+    $mapped=WC()->shipping()->calculate_shipping_for_package($mapped_package,0);stt_verify(array_keys($mapped['rates'])===['flat_rate:'.$cold_id],'Native frozen shipping obeys explicit mapping');
     require dirname(__DIR__).'/modules/product-shipping-restrict/module.php';
     update_post_meta($cold->get_id(),'_wcpsr_allowed_shipping_methods',['flat_rate:'.$cold_id]);
     stt_verify(WC_Product_Shipping_Restrict::filter_package_rates($result['rates'],$changed)===[],'Product restriction and temperature take intersection');
