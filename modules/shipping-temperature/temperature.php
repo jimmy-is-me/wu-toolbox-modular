@@ -3,7 +3,7 @@ defined('ABSPATH') || exit;
 
 final class WUTM_Shipping_Temperature {
     const META = '_shipping_temperature';
-    const CONFLICT = '不同溫層商品須分開下單；皆可商品也無法搭配冷凍商品，請先移除不相容商品。';
+    const CONFLICT = '常溫、冷藏與冷凍商品須分開下單；皆可商品也無法搭配冷凍商品，請先移除不相容商品。';
     const FROZEN_UNAVAILABLE = '尚未設定適用的冷凍運送方式，請聯絡商店。';
 
     public static function active(): bool {return !function_exists('stt_get_temp') && !defined('WC_STT_VERSION');}
