@@ -58,6 +58,7 @@ final class WUTM_GitHub_Release_Updater {
         $release_notes = !empty($release['body']) ? wp_kses_post(wpautop($release['body'])) : '';
 
 		$changelog = '
+            <h4>4.4.5</h4><ul><li>登入頁與人機驗證統一為 Slate 白底 Wireframe 風格，加入 40px 格線、56px 操作元件、柔和焦點及手機安全留白；保留登入、OAuth 與驗證流程。</li></ul>
             <h4>4.4.4</h4><ul><li>自訂游標在文字輸入、下拉選單與可編輯內容持續顯示，避免跨欄位切換原生風格造成中斷；保留原生文字插入點、輸入與選值。</li><li>後台預覽新增下拉欄位，保留觸控、iframe、全螢幕及失焦回退。</li></ul>
             <h4>4.4.3</h4><ul><li>修正自訂網站鼠標在輸入欄位被主題隱藏的情況，外環縮小並降低跟隨延遲，後台預覽同步更新。</li><li>AI 品牌資訊卡更新白底、珊瑚漸層與圓角按鈕外觀，新增 Launch 鈷藍配色，保留舊配色、品牌資料、複製與 QR Code。</li></ul>
             <h4>4.4.2</h4><ul><li>AI 連接器 FAQ 新增深色重點線手風琴與單項／多項展開，FAQPage 與實際問答同步，支援舊問答資料。</li><li>文章目錄新增分層、多章節展開與收合；保留原有錨點、編號與捲動偏移。</li><li>本機 SEO 工具更名為 SEO 診斷與工具，Search Console 成效維持暫停。</li></ul>

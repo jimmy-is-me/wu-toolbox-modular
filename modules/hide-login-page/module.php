@@ -42,6 +42,7 @@ final class WU_Hide_Login_Page {
         add_action('update_option_' . self::OPTION, [$this, 'maybe_flush_rewrite_rules'], 10, 3);
 
         add_action('login_enqueue_scripts', [$this, 'login_appearance']);
+        add_filter('login_message', [$this, 'login_intro']);
         if (!empty($this->options['disable_login_language'])) {
             add_filter('login_display_language_dropdown', '__return_false');
         }
@@ -281,14 +282,21 @@ final class WU_Hide_Login_Page {
         ];
     }
 
+    public function login_intro($message) {
+        global $action;
+        $title = empty($action) || $action === 'login' ? '歡迎回來' : '帳號服務';
+        return '<div class="wutm-login-intro"><h2>' . esc_html($title) . '</h2><p>請依下方欄位完成操作。</p></div>' . $message;
+    }
+
     public function login_appearance() {
         $color = sanitize_hex_color((string) $this->options['background_color']);
-        if (!$color) $color = '#f0f0f1';
+        if (!$color || $color === '#f0f0f1') $color = '#ffffff';
         $image = esc_url((string) $this->options['background_image']);
         $image = str_replace(['"', "'", "\\", "\r", "\n"], '', $image);
         $radius = max(0, min(50, absint($this->options['login_box_radius'])));
 
-        $css = 'body.login{background-color:' . $color . ';';
+        $css = file_get_contents(__DIR__ . '/login-wireframe.css');
+        $css .= 'body.login{background-color:' . $color . ';';
         if ($image !== '') {
             $css .= 'background-image:url("' . $image . '");background-position:center;background-repeat:no-repeat;background-size:cover;background-attachment:fixed;';
         }
