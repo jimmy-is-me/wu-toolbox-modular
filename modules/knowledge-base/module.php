@@ -457,14 +457,19 @@ add_shortcode( 'knowledge_base', 'wutm_kb_display_knowledge_base' );
 add_filter( 'template_include', 'wutm_kb_custom_page_templates', 99 );
 function wutm_kb_custom_page_templates( $template ) {
     if ( is_singular( 'skb_doc' ) || is_tax( 'skb_category' ) ) {
-        wutm_kb_render_custom_layout();
-        exit;
+        return __DIR__ . '/template.php';
     }
     return $template;
 }
 
 function wutm_kb_render_custom_layout() {
+    $document_id = is_singular( 'skb_doc' ) ? get_queried_object_id() : 0;
     get_header();
+    if ( $document_id ) {
+        // Header widgets may run or consume a query before this template reaches the document.
+        wp_reset_query();
+        rewind_posts();
+    }
     $s = wutm_kb_get_settings();
     $terms = get_terms( array( 'taxonomy' => 'skb_category', 'hide_empty' => false ) );
     $skb_home_url = $s['home_url'];
@@ -593,8 +598,13 @@ function wutm_kb_render_custom_layout() {
                         最後更新：<?php the_modified_date('Y-m-d'); ?>
                     </div>
                     <?php if ( has_post_thumbnail() ) : the_post_thumbnail( 'full', array( 'class' => 'skb-article-hero', 'loading' => 'eager' ) ); endif; ?>
-                    <div class="skb-article-content">
-                        <?php the_content(); ?>
+                    <div class="skb-article-content" data-wutm-content-region="knowledge_base">
+                        <?php
+                        $content = apply_filters( 'the_content', get_the_content() );
+                        $content = str_replace( ']]>', ']]&gt;', $content );
+                        // Render against the queried document after every content filter has returned.
+                        echo function_exists( 'sac_append_frontend_faq' ) ? sac_append_frontend_faq( $document_id, $content ) : $content;
+                        ?>
                     </div>
                     <?php if ( ! empty( $s['footer_text'] ) ) : ?>
                         <div class="skb-article-footer-note"><?php echo wp_kses_post( $s['footer_text'] ); ?></div>
@@ -609,7 +619,7 @@ function wutm_kb_render_custom_layout() {
     document.addEventListener('DOMContentLoaded',function(){
         const content=document.querySelector('.skb-article-content'),toc=document.getElementById('skb-toc'),list=document.getElementById('skb-toc-list');
         if(!content||!toc||!list)return;
-        const headings=[...content.querySelectorAll('h2,h3,h4')];
+        const headings=[...content.querySelectorAll('h2,h3,h4')].filter(heading=>!heading.closest('.sac-faq-block')||heading.matches('.sac-faq-header > h2'));
         if(!headings.length)return;
         const used=new Set();
         headings.forEach((heading,index)=>{

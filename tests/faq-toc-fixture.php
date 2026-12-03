@@ -15,8 +15,11 @@ function add_action( $hook, $callback, ...$args ) { $GLOBALS['hooks'][$hook][] =
 function add_filter( ...$args ) { add_action( ...$args ); }
 function add_shortcode( ...$args ) {}
 function is_singular( ...$args ) { return $GLOBALS['singular']; }
+function is_preview() { return false; }
 function post_password_required( ...$args ) { return $GLOBALS['password']; }
 function get_post_type( ...$args ) { return 'post'; }
+function get_post( $id ) { return (object) [ 'ID' => $id, 'post_type' => 'post' ]; }
+function is_post_publicly_viewable( $post ) { return true; }
 function sac_content_types() { return [ 'post' => true ]; }
 function sac_content_extensions( $type ) { return [ 'faq' => true ]; }
 function get_post_meta( ...$args ) { return $GLOBALS['faqs']; }
@@ -39,8 +42,7 @@ require dirname( __DIR__ ) . '/modules/post-optimization/module.php';
 $article = '<p>文章內容</p><h2 id="existing">保留既有錨點</h2><h3>子章節一</h3><h4>更深層章節</h4><h3>子章節二</h3><h2>第二個主章節</h2><h3>第二組子章節</h3><h2 id="article-end">文章結尾</h2>';
 if ( ( $argv[1] ?? 'policy' ) === 'policy' ) {
     function check( $condition, $message ) { if ( ! $condition ) throw new RuntimeException( $message ); }
-    ob_start(); sac_frontend_faq_schema(); $schema = ob_get_clean();
-    preg_match( '~<script[^>]*>(.*?)</script>~s', $schema, $m );
+    preg_match( '~<script[^>]*>(.*?)</script>~s', sac_render_frontend_faq( '' ), $m );
     $decoded = json_decode( $m[1], true );
     check( $decoded['@type'] === 'FAQPage' && count( $decoded['mainEntity'] ) === 3, 'Legacy FAQ list emits schema without saved schema meta.' );
     check( $decoded['mainEntity'][0]['acceptedAnswer']['text'] === $faqs[0]['answer'], 'Schema matches sanitized visible rich answer.' );
@@ -48,10 +50,12 @@ if ( ( $argv[1] ?? 'policy' ) === 'policy' ) {
     check( count( sac_frontend_faqs( 7 ) ) === 3, 'Invalid rows excluded from both outputs.' );
     $html = sac_render_frontend_faq( '' );
     check( substr_count( $html, '<details' ) === 3 && substr_count( $html, ' open' ) === 1, 'Accessible native accordion and first answer open.' );
-    $foreign = true; ob_start(); sac_frontend_faq_schema(); check( ob_get_clean() === '', 'Existing Yoast/Rank Math FAQ block retains schema ownership.' ); $foreign = false;
-    $password = true; check( sac_render_frontend_faq( 'locked' ) === 'locked', 'Password protected answers remain private.' ); sac_frontend_faq_assets(); check( ! $assets, 'Protected content loads no FAQ assets.' ); $password = false;
+    check( sac_render_frontend_faq( $html ) === $html, 'An already rendered body is unchanged.' );
+    $foreign = true; check( ! str_contains( sac_render_frontend_faq( '' ), 'FAQPage' ), 'Existing Yoast/Rank Math FAQ block retains schema ownership.' ); $foreign = false;
+    $assets = [];
+    $password = true; check( sac_render_frontend_faq( 'locked' ) === 'locked', 'Password protected answers remain private.' ); check( ! $assets, 'Protected content loads no FAQ assets.' ); $password = false;
     $loop = false; check( sac_render_frontend_faq( 'loop' ) === 'loop', 'No FAQ added outside main loop.' ); $loop = true;
-    $singular = false; check( sac_frontend_faqs( 7 ) === [], 'No archive FAQ schema.' ); sac_frontend_faq_assets(); check( ! $assets, 'No archive assets.' ); $singular = true;
+    $singular = false; check( sac_frontend_faqs( 7 ) === [], 'No archive FAQ schema.' ); check( ! $assets, 'No archive assets.' ); $singular = true;
     $html = wu_generate_toc( $article );
     check( substr_count( $html, 'class="wu-toc-link"' ) === 7, 'All heading levels retained.' );
     check( strpos( $html, 'href="#existing"' ) !== false && substr_count( $html, 'id="existing"' ) === 1, 'Existing anchor preserved.' );
@@ -63,7 +67,6 @@ if ( ( $argv[1] ?? 'policy' ) === 'policy' ) {
     echo "FAQ and TOC component policies passed.\n"; exit;
 }
 echo '<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/css/sac-faq.css"><link rel="stylesheet" href="/assets/css/post-toc.css"><style>body{margin:0;background:#fafbfc;font:16px/1.7 system-ui;color:#141c2b}main{max-width:880px;margin:auto;padding:24px}main>h2[id],main>h3[id],main>h4[id]{margin-block:180px 20px}@media(max-width:600px){main{padding:12px}}</style><main>';
-sac_frontend_faq_schema();
 echo sac_render_frontend_faq( '' );
 echo wu_generate_toc( $article );
 echo '</main><script src="/assets/js/sac-faq.js"></script><script src="/assets/js/post-toc.js"></script></html>';

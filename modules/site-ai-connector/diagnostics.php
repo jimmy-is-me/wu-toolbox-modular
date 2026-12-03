@@ -57,20 +57,19 @@ function sac_public_seo( $post ) {
     if ( ! $url ) return [ 'state' => 'unavailable', 'code' => 'sac_post_not_public' ];
     $key = 'sac_rendered_' . md5( $url . ':' . $post->post_modified_gmt );
     $cached = get_transient( $key );
-    if ( is_array( $cached ) ) return $cached;
+    if ( is_array( $cached ) && isset( $cached['faq'] ) ) return $cached;
     $response = sac_public_fetch( $url );
     $observed = array_intersect_key( $response, array_flip( [ 'status', 'url', 'chain', 'robots', 'challenge', 'error' ] ) );
     $observed['checked_at'] = gmdate( DATE_ATOM );
     if ( ! empty( $response['error'] ) || ! empty( $response['challenge'] ) || ( $response['status'] ?? 0 ) !== 200
         || ! preg_match( '~^(text/html|application/xhtml\+xml)(?:;|$)~i', $response['type'] ?? '' ) || ! class_exists( 'DOMDocument' ) ) {
-        $result = [ 'state' => 'unavailable', 'code' => 'frontend_fetch_failed' ] + $observed;
+        $result = [ 'state' => 'unavailable', 'code' => 'frontend_fetch_failed', 'faq' => sac_verify_faq_output( $post->ID ) ] + $observed;
         set_transient( $key, $result, MINUTE_IN_SECONDS );
         return $result;
     }
-    $document = new DOMDocument();
-    $loaded = $document->loadHTML( '<?xml encoding="UTF-8">' . $response['body'], LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING );
-    if ( ! $loaded ) return [ 'state' => 'unavailable', 'code' => 'frontend_parse_failed' ] + $observed;
-    $xpath = new DOMXPath( $document );
+    $xpath = sac_verify_document( $response['body'] );
+    if ( ! $xpath ) return [ 'state' => 'unavailable', 'code' => 'frontend_parse_failed', 'faq' => sac_verify_faq_output( $post->ID ) ] + $observed;
+    [ $region, $region_name ] = sac_verify_content_region( $xpath, $post->ID );
     $meta = [];
     foreach ( $xpath->query( '//head/meta[@content]' ) as $tag ) {
         $name = strtolower( $tag->getAttribute( 'name' ) ?: $tag->getAttribute( 'property' ) );
@@ -117,7 +116,7 @@ function sac_public_seo( $post ) {
         'metadata' => $meta, 'canonical' => array_slice( $canonicals, 0, 20 ), 'canonical_count' => count( $canonicals ),
         'h1_count' => $xpath->query( '//h1' )->length, 'headings' => $headings, 'schema' => $schemas,
         'images' => [ 'total' => $xpath->query( '//img' )->length, 'missing_alt_attribute' => $xpath->query( '//img[not(@alt)]' )->length ],
-        'links' => $links ] + $observed;
+        'links' => $links, 'faq' => sac_verify_faq_output( $post->ID, $xpath, $region, $region_name ) ] + $observed;
     $result['observations'] = [
         'duplicate_canonical' => count( $canonicals ) > 1,
         'description_missing' => ! array_filter( $meta['description'] ?? [] ),
