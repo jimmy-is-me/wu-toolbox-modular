@@ -8,7 +8,7 @@
 
 新版依單篇主查詢及公開資格處理文章、頁面與符合 AI 連接器 FAQ 政策的公開 CPT。傳統正文與 WordPress Post Content 區塊沿用原生渲染管線。內建知識庫由實際的 `template_include` 版型在正文結尾補齊 FAQ，再輸出頁尾說明。知識庫目錄維持原有錨點，新增 FAQ 時僅列入其區段標題。CSS 與 JavaScript 由實際產生的 SAC 手風琴載入。
 
-FAQPage JSON-LD 與對應正文一起輸出，沿用已儲存的 `_sac_faq_list`，並即時重建公開 Schema。原 `_sac_faq_schema` 仍可供既有寫入流程使用。正文相鄰的問題和答案、原生手風琴、WU FAQ 短代碼，以及可辨識的 Yoast／Rank Math 標記會參與比較。相同問題和答案沿用已展示的版本，不同答案保留兩份並回報差異。已知第三方 FAQ 區塊保有 Schema 主導權。行為以可觀測的正文標記為準，客製模板若完全跳過 WordPress 內容管線，須由該模板接入明確的文章 ID 渲染入口。
+FAQPage JSON-LD 與對應正文一起輸出，沿用已儲存的 `_sac_faq_list`，並即時重建公開 Schema。原 `_sac_faq_schema` 仍可供既有寫入流程使用。正文相鄰的問題和答案、原生手風琴、WU FAQ 短代碼，以及可辨識的 Yoast／Rank Math 標記會參與比較。正文標題可保留「Q1：」等編號，仍須同時核對問題及答案。不同答案保留原文並回報差異。已知第三方 FAQ 區塊保有 Schema 主導權。行為以可觀測的正文標記為準，客製模板若完全跳過 WordPress 內容管線，須由該模板接入明確的文章 ID 渲染入口。
 
 ## 診斷
 

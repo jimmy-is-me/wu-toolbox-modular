@@ -76,7 +76,7 @@ try {
             faq_toc_check( apply_filters( 'render_block_core/post-content', $content, [], $block ) === $content, 'Query Loop cannot append the main FAQ' );
             $query->in_the_loop = true;
         }
-        $inline = '<h3>安全問題？</h3><p>保留 <strong>格式</strong> 與文字。</p><h3>第二題？</h3><p>第二個答案。</p>';
+        $inline = '<h3>Q1：安全問題？</h3><p>保留 <strong>格式</strong> 與文字。</p><h3>Q2: 第二題？</h3><p>第二個答案。</p>';
         $shown = sac_append_frontend_faq( $id, $inline );
         $doc = sac_verify_document( '<main>' . $shown . '</main>' );
         [ $root, $region ] = sac_verify_content_region( $doc, $id );

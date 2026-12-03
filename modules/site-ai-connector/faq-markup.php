@@ -65,7 +65,7 @@ function sac_faq_pairs( $xpath, $root, $questions = [] ) {
     $selector = './/h2|.//h3|.//h4|.//h5|.//h6|.//p';
     foreach ( $xpath->query( $selector, $root ) as $node ) {
         if ( $xpath->evaluate( 'boolean(ancestor::details|ancestor::*[' . sac_faq_class_xpath( 'schema-faq-section' ) . ' or ' . sac_faq_class_xpath( 'rank-math-list-item' ) . '])', $node ) ) continue;
-        $question = sac_normalize_visible_text( sac_faq_node_text( $node ) );
+        $question = sac_faq_inline_question( $node, $questions );
         if ( ! isset( $questions[ $question ] ) ) continue;
         $answer = '';
         for ( $next = $node->nextSibling; $next; $next = $next->nextSibling ) {
@@ -74,13 +74,20 @@ function sac_faq_pairs( $xpath, $root, $questions = [] ) {
                 continue;
             }
             if ( ! in_array( $next->tagName, [ 'p', 'ul', 'ol', 'blockquote' ], true ) ) break;
-            if ( isset( $questions[ sac_normalize_visible_text( sac_faq_node_text( $next ) ) ] ) ) break;
+            if ( isset( $questions[ sac_faq_inline_question( $next, $questions ) ] ) ) break;
             $answer .= ' ' . sac_faq_node_text( $next );
             if ( in_array( sac_normalize_visible_text( $answer ), $questions[ $question ], true ) ) break;
         }
         $add( $question, $answer, 'inline', 'inline' );
     }
     return $pairs;
+}
+
+function sac_faq_inline_question( $node, $questions ) {
+    $label = sac_normalize_visible_text( sac_faq_node_text( $node ) );
+    if ( isset( $questions[ $label ] ) ) return $label;
+    // Existing articles commonly number questions as “Q1：”. Compare the label without that prefix.
+    return preg_replace( '/^Q\s*[0-9]+\s*[:：]\s*/iu', '', $label ) ?? $label;
 }
 
 function sac_faq_class_xpath( $class ) {
