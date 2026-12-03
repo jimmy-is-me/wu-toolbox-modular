@@ -9,6 +9,10 @@ WordPress 工具箱的模組化版本。每個功能都是獨立檔案，只有�
 - `modules/<slug>/module.php`：一個功能一個模組，保留原功能的設定與相容性
 - `docs/MODULES.md`：功能與相依性清單
 
+## v4.4.9
+
+PAYUNi 定期付款在傳統結帳依 WooCommerce Subscriptions 的實際購買選擇顯示。可訂閱商品選單次購買時隱藏定期付款，選擇有效訂閱方案時可使用定期付款。付款頁與送出付款依訂單的訂閱關聯判斷。
+
 ## v4.4.8
 
 在「前台介面」啟用「時間軸 Timeline」，從設定建立並儲存一組項目，再複製短代碼，例如 `[wu_timeline id="1"]`。可用 `style="vertical"`、`style="roadmap"` 或 `style="ticks"` 覆寫預設版型。同頁可放多組。里程碑進度依狀態，減少動態效果及無 JavaScript 時提供完整列表。自訂游標同步改善彈窗疊層。
