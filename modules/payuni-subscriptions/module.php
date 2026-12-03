@@ -25,8 +25,10 @@ final class WUTM_PAYUNi_Subscriptions {
         spl_autoload_register(static function($class){$prefix='WUTMPayuniSubscription\\';if(strncmp($class,$prefix,strlen($prefix))!==0)return;$relative=str_replace('\\','/',substr($class,strlen($prefix)));$relative=preg_replace_callback('#^[^/]+#',static fn($m)=>strtolower($m[0]),$relative);$file=__DIR__.'/includes/payuni/src/'.$relative.'.php';if(is_file($file))require_once $file;});
         $map=['payuni_payment_testmode'=>'testmode','payuni_3d_auth'=>'auth3d','payuni_payment_merchant_no'=>'merchant','payuni_payment_merchant_no_test'=>'merchant_test','payuni_payment_hash_key'=>'hash_key','payuni_payment_hash_key_test'=>'hash_key_test','payuni_payment_hash_iv'=>'hash_iv','payuni_payment_hash_iv_test'=>'hash_iv_test'];
         foreach($map as $option=>$field)add_filter('pre_option_wutm_sub_'.$option,static function($pre)use($field){$s=get_option('woocommerce_payuni-credit-subscription_settings',[]);return $s[$field]??(in_array($field,['testmode','auth3d'],true)?'yes':'');});
+        require_once __DIR__.'/eligibility.php';
         require_once __DIR__.'/gateway.php';require_once __DIR__.'/renewal.php';require_once __DIR__.'/admin-subscriptions.php';
         add_filter('woocommerce_payment_gateways',static function($list){$list[]=WUTM_SUB_PAYUNI_Gateway::class;return $list;});
+        add_filter('woocommerce_available_payment_gateways', 'wutm_payuni_filter_subscription_gateway', 50);
         class_exists(WUTMPayuniSubscription\Gateways\Response::class);class_exists(WUTMPayuniSubscription\Gateways\PendingReconciler::class);
         add_action('woocommerce_scheduled_subscription_payment_payuni-credit-subscription',[WUTM_SUB_PAYUNI_Renewal::class,'run'],10,2);
     }

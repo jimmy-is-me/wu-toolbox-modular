@@ -58,6 +58,7 @@ final class WUTM_GitHub_Release_Updater {
         $release_notes = !empty($release['body']) ? wp_kses_post(wpautop($release['body'])) : '';
 
 		$changelog = '
+            <h4>4.4.9</h4><ul><li>PAYUNi 定期付款只在實際選擇訂閱或支付有訂閱關聯的訂單時顯示，付款前再核對訂閱關聯。</li></ul>
             <h4>4.4.8</h4><ul><li>修正彈窗開關及疊層切換時的自訂游標顯示。</li><li>新增時間軸 Timeline，支援垂直、里程碑及互動刻度版型。</li></ul>
             <h4>4.4.7</h4><ul><li>免運門檻提示支援 PAYUNi 超商及黑貓物流各實例的金額與免運券條件，並保留 PAYUNi 原有計費規則。</li></ul>
             <h4>4.4.6</h4><ul><li>溫層限制物流新增冷凍商品、物流對應及提示；皆可商品不可混搭冷凍，未設定冷凍物流時禁止結帳。既有常溫與冷藏設定保留。</li></ul>

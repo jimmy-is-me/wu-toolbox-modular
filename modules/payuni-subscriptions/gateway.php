@@ -25,6 +25,10 @@ final class WUTM_SUB_PAYUNI_Gateway extends WUTMPayuniSubscription\Gateways\Cred
  }
  public function process_payment($order_id):array {
   $order=wc_get_order($order_id);
+  if (!wutm_payuni_is_subscription_order($order)) {
+   wc_add_notice('此訂單沒有關聯的訂閱，請選擇其他付款方式。', 'error');
+   return ['result' => 'failure'];
+  }
   if(!$order||$order->get_currency()!=='TWD'||(float)$order->get_total()<10||(float)$order->get_total()!==(float)(int)$order->get_total()){wc_add_notice('訂閱付款需為新台幣整數且至少 NT$10。','error');return ['result'=>'failure'];}
   $token_id=absint(wp_unslash($_POST['wc-payuni-credit-subscription-payment-token']??0));
   if($token_id){$token=WC_Payment_Tokens::get($token_id);if(!$token||(int)$token->get_user_id()!==(int)$order->get_customer_id()||$token->get_gateway_id()!==$this->id){wc_add_notice('所選付款卡片不屬於此帳戶。','error');return ['result'=>'failure'];}}
