@@ -40,11 +40,6 @@ function sac_change_purge( $post, $previous ) {
     ];
 }
 
-function sac_verify_document( $html ) {
-    $doc = new DOMDocument();
-    return $doc->loadHTML( '<?xml encoding="UTF-8">' . $html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING ) ? new DOMXPath( $doc ) : null;
-}
-
 function sac_verify_text( $text ) {
     return trim( preg_replace( '/[\s\p{Z}]+/u', ' ', html_entity_decode( wp_strip_all_tags( (string) $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) ?? '' );
 }
@@ -57,13 +52,116 @@ function sac_verify_urls( $url, $base ) {
 function sac_verify_items( $xpath, $root, $base ) {
     $items = [];
     foreach ( $xpath->query( './/h1|.//h2|.//h3|.//h4|.//p|.//li|.//table|.//a[@href]', $root ) as $element ) {
-        $text = $element->nodeName === 'a' ? sac_verify_urls( $element->getAttribute( 'href' ), $base ) : sac_verify_text( $element->textContent );
-        if ( $text !== '' ) {
-            $key = $element->nodeName . ':' . hash( 'sha256', $text );
-            $items[ $key ] = ( $items[ $key ] ?? 0 ) + 1;
+        if ( ! sac_visible_node( $element ) || $xpath->evaluate( 'boolean(ancestor::nav|ancestor::aside|ancestor::header|ancestor::footer|ancestor::*[@data-sac-faq-output or ' . sac_faq_class_xpath( 'sac-faq-block' ) . ' or ' . sac_faq_class_xpath( 'wu-toc' ) . '])', $element ) ) continue;
+        $tag = $element->nodeName;
+        $text = sac_normalize_visible_text( sac_faq_node_text( $element ) );
+        $url = $tag === 'a' ? sac_verify_urls( $element->getAttribute( 'href' ), $base ) : '';
+        $identity = $tag === 'a' ? $url : $text;
+        if ( $tag === 'table' ) {
+            $rows = [];
+            foreach ( $xpath->query( './/tr', $element ) as $row ) {
+                $cells = [];
+                foreach ( $xpath->query( './th|./td', $row ) as $cell ) $cells[] = [ $cell->nodeName, sac_normalize_visible_text( sac_faq_node_text( $cell ) ), $cell->getAttribute( 'colspan' ) ?: '1', $cell->getAttribute( 'rowspan' ) ?: '1' ];
+                $rows[] = $cells;
+            }
+            $identity = wp_json_encode( $rows );
         }
+        if ( $identity === '' ) continue;
+        $key = $tag . ':' . hash( 'sha256', $identity );
+        if ( ! isset( $items[ $key ] ) ) {
+            $items[ $key ] = [ 'type' => $tag, 'index' => count( $items ) + 1, 'text' => wp_html_excerpt( $text, 140 ), 'count' => 0 ];
+            if ( $url !== '' ) $items[ $key ]['url'] = sac_verification_url_sample( $url );
+        }
+        $items[ $key ]['count']++;
     }
     return $items;
+}
+
+function sac_verification_url_sample( $url ) {
+    $parsed = wp_parse_url( $url );
+    return isset( $parsed['host'] ) && ! isset( $parsed['user'] ) && ! isset( $parsed['pass'] )
+        && in_array( $parsed['scheme'] ?? '', [ 'https', 'http' ], true )
+        ? wp_html_excerpt( strtok( $url, '?#' ), 240 ) : null;
+}
+
+function sac_verify_content_region( $doc, $post_id ) {
+    $post_class = sac_faq_class_xpath( 'post-' . (int) $post_id );
+    $article = '//article[' . $post_class . ' or @id="post-' . (int) $post_id . '"]';
+    $regions = [
+        'knowledge_base' => '//article//*[' . sac_faq_class_xpath( 'skb-article-content' ) . ']',
+        'post_content' => $article . '//*[' . sac_faq_class_xpath( 'entry-content' ) . ' or ' . sac_faq_class_xpath( 'wp-block-post-content' ) . '][count(ancestor::article)=1]',
+        'theme_content' => '//main//*[' . sac_faq_class_xpath( 'entry-content' ) . ' or ' . sac_faq_class_xpath( 'wp-block-post-content' ) . ']',
+        'post_article' => $article,
+        'article' => '//main//article',
+        'standalone_article' => '//article[not(ancestor::aside or ancestor::nav)]',
+        'main' => '//main[not(descendant::article)]',
+    ];
+    foreach ( $regions as $name => $selector ) {
+        $nodes = $doc->query( $selector );
+        if ( $nodes->length > 1 ) break;
+        if ( $nodes->length === 1 && sac_visible_node( $nodes->item( 0 ) ) ) return [ $nodes->item( 0 ), $name ];
+    }
+    return [ null, null ];
+}
+
+function sac_verify_faq_output( $post_id, $doc = null, $root = null, $region = null, $expected = null ) {
+    $stored = get_post_meta( $post_id, '_sac_faq_list', true );
+    $faqs = sac_clean_frontend_faqs( $stored );
+    $result = [
+        'database_count' => is_array( $stored ) ? count( $stored ) : 0, 'valid_count' => count( $faqs ),
+        'schema_count' => null, 'visible_count' => null, 'accordion_count' => null, 'inline_count' => null,
+        'duplicate_count' => null, 'mismatch_count' => null, 'render_provider' => null, 'render_status' => 'unavailable',
+        'assets_status' => 'unavailable', 'content_region' => $region,
+    ];
+    if ( ! $doc ) return $result;
+    $schema = sac_faq_schema_pairs( $doc );
+    $result['schema_count'] = array_sum( array_map( 'count', $schema ) );
+    if ( ! $root ) return $result;
+
+    $questions = [];
+    foreach ( $expected ?? $faqs as $faq ) {
+        $q = sac_faq_text( $faq['question'] );
+        $a = sac_faq_text( $faq['answer'] );
+        if ( $q !== '' && $a !== '' ) $questions[ $q ][ $a ] = $a;
+    }
+    $pairs = sac_faq_pairs( $doc, $root, $questions );
+    foreach ( [ 'visible_count', 'accordion_count', 'inline_count', 'duplicate_count', 'mismatch_count', 'matched_schema_count', 'expected_count' ] as $field ) $result[ $field ] = 0;
+    $providers = [];
+    foreach ( $questions as $q => $answers ) {
+        $observed = $pairs[ $q ] ?? [];
+        $schema_answers = $schema[ $q ] ?? [];
+        foreach ( $answers as $a ) {
+            $result['expected_count']++;
+            $matching = array_filter( $observed, static fn( $pair ) => $pair['answer'] === $a );
+            $kinds = array_column( $matching, 'kind' );
+            $schema_matches = count( array_keys( $schema_answers, $a, true ) );
+            $result['visible_count'] += (int) (bool) $matching;
+            $result['inline_count'] += (int) in_array( 'inline', $kinds, true );
+            $result['accordion_count'] += (int) in_array( 'accordion', $kinds, true );
+            $result['matched_schema_count'] += (int) ( $schema_matches > 0 );
+            $result['duplicate_count'] += max( 0, count( $matching ) - 1, $schema_matches - 1 );
+            $result['mismatch_count'] += (int) ( (bool) array_diff( array_column( $observed, 'answer' ), $answers )
+                || (bool) array_diff( $schema_answers, $answers ) || ( $matching && ! $schema_matches ) );
+            $providers = array_merge( $providers, array_column( $matching, 'provider' ) );
+        }
+    }
+    $providers = array_values( array_unique( $providers ) );
+    $result['render_provider'] = count( $providers ) > 1 ? 'mixed' : ( $providers[0] ?? null );
+    $result['assets_status'] = 'not_applicable';
+    if ( in_array( 'sac', $providers, true ) ) {
+        $style = $doc->evaluate( 'boolean(//link[@id="sac-faq-css" or contains(@href,"/sac-faq.css")])' );
+        $script = $doc->evaluate( 'boolean(//script[@id="sac-faq-js" or contains(@src,"/sac-faq.js")])' );
+        $result['assets_status'] = $style && $script ? 'references_observed' : 'references_unconfirmed';
+    }
+    $result['render_status'] = match ( true ) {
+        ! $result['expected_count'] => 'not_applicable',
+        (bool) $result['duplicate_count'] => 'duplicate',
+        ! $result['visible_count'] => 'missing',
+        (bool) $result['mismatch_count'], $result['visible_count'] !== $result['expected_count'] => 'mismatch',
+        ! $result['accordion_count'] => 'inline_only',
+        default => 'verified',
+    };
+    return $result;
 }
 
 function sac_verify_check( $expected, $actual, $reason = 'value_comparison' ) {
@@ -82,6 +180,7 @@ function sac_verify_public_change( $post, $payload ) {
     $unavailable = [ 'state' => 'unavailable', 'checked_at' => $checked ];
     $empty = [ 'structured_data_verification' => $unavailable, 'media_verification' => $unavailable ];
     if ( ! $url ) return [ 'frontend_verification' => [ 'reason' => 'content_not_public' ] + $unavailable ] + $empty;
+    $empty['faq'] = sac_verify_faq_output( $post->ID ) + [ 'checked_at' => $checked ];
     $response = sac_public_fetch( $url );
     if ( ! empty( $response['error'] ) || ! empty( $response['challenge'] ) || ( $response['status'] ?? 0 ) !== 200
         || ! class_exists( 'DOMDocument' ) || ! preg_match( '~^(text/html|application/xhtml\+xml)(?:;|$)~i', $response['type'] ?? '' ) ) {
@@ -127,11 +226,7 @@ function sac_verify_public_change( $post, $payload ) {
     foreach ( [ 'noindex', 'nofollow' ] as $flag ) {
         if ( array_key_exists( $flag, $planned ) ) $checks[ $flag ] = sac_verify_check( $planned[ $flag ], (bool) preg_match( '/\b' . $flag . '\b/i', $robots ) );
     }
-    $root = null;
-    foreach ( [ '//main//article', '//article', '//main' ] as $selector ) {
-        $root = $doc->query( $selector )->item( 0 );
-        if ( $root ) break;
-    }
+    [ $root, $region ] = sac_verify_content_region( $doc, $post->ID );
     if ( isset( $expected['content']['content'] ) ) {
         $checks['content'] = [ 'state' => 'unavailable', 'reason' => 'no_comparable_static_content' ];
         $before = sac_verify_document( '<body>' . ( $payload['before']['content']['content'] ?? '' ) . '</body>' );
@@ -141,50 +236,54 @@ function sac_verify_public_change( $post, $payload ) {
             $new = sac_verify_items( $after, $after->query( '//body' )->item( 0 ), $page );
             $seen = sac_verify_items( $doc, $root, $page );
             $changes = $matched = 0;
+            $mismatches = [];
+            $links = [];
+            foreach ( $seen as $item ) if ( $item['type'] === 'a' && $item['text'] !== '' ) $links[ $item['text'] ][] = $item;
             foreach ( array_keys( $old + $new ) as $key ) {
-                $n = $new[ $key ] ?? 0;
-                if ( ( $old[ $key ] ?? 0 ) === $n ) continue;
+                $n = $new[ $key ]['count'] ?? 0;
+                if ( ( $old[ $key ]['count'] ?? 0 ) === $n ) continue;
                 $changes++;
-                if ( ( $seen[ $key ] ?? 0 ) === $n ) $matched++;
+                $actual = $seen[ $key ]['count'] ?? 0;
+                if ( $actual === $n ) {
+                    $matched++;
+                } elseif ( count( $mismatches ) < 20 ) {
+                    $item = $new[ $key ] ?? $old[ $key ];
+                    $diff = [ 'type' => $item['type'], 'index' => $item['index'], 'expected_count' => $n, 'actual_count' => $actual,
+                        'expected_text' => $n ? $item['text'] : null, 'actual_text' => $actual ? $seen[ $key ]['text'] : null,
+                        'reason' => $actual ? 'occurrence_count_differs' : 'not_found' ];
+                    if ( $item['type'] === 'a' ) {
+                        $candidates = $links[ $item['text'] ] ?? [];
+                        $other = $n && ! $actual && count( $candidates ) === 1 && $candidates[0]['text'] === $item['text'] ? $candidates[0] : null;
+                        $diff['expected_url'] = $n ? $item['url'] : null;
+                        $diff['actual_url'] = $actual ? $seen[ $key ]['url'] : ( $other['url'] ?? null );
+                        if ( $other ) $diff['reason'] = 'link_destination_differs';
+                    }
+                    $mismatches[] = $diff;
+                }
             }
-            if ( $changes ) $checks['content'] = sac_verify_check( $changes, $matched, 'changed_static_headings_tables_text_and_links' );
+            if ( $changes ) $checks['content'] = sac_verify_check( $changes, $matched, 'changed_static_headings_tables_text_and_links' )
+                + [ 'content_region' => $region, 'mismatches' => $mismatches, 'mismatch_count' => $changes - $matched ];
         }
     }
     foreach ( [ 'title' => 'h1', 'excerpt' => 'p' ] as $field => $tag ) {
         if ( ! isset( $expected['content'][ $field ] ) ) continue;
         $text = sac_verify_text( $expected['content'][ $field ] );
         $found = false;
-        if ( $root ) foreach ( $doc->query( './/' . $tag, $root ) as $node ) $found = $found || sac_verify_text( $node->textContent ) === $text;
+        $field_root = $root;
+        if ( $field === 'title' && $root && ! $doc->query( './/h1', $root )->length ) {
+            $field_root = $doc->query( 'ancestor::article[1]|ancestor::main[not(descendant::article)]', $root )->item( 0 ) ?? $root;
+        }
+        if ( $field_root ) foreach ( $doc->query( './/' . $tag, $field_root ) as $node ) $found = $found || sac_verify_text( $node->textContent ) === $text;
         $checks[ 'content_' . $field ] = $root && $text !== '' ? sac_verify_check( true, $found ) : [ 'state' => 'unavailable', 'reason' => 'no_comparable_public_field' ];
     }
     if ( array_key_exists( 'faqs', $expected ) ) {
-        $visible = $root ? sac_verify_text( $root->textContent ) : '';
-        $questions = [];
-        foreach ( $doc->query( '//script[@type="application/ld+json"]' ) as $script ) {
-            $data = json_decode( $script->textContent, true, 24 );
-            if ( ! is_array( $data ) ) continue;
-            $visit = static function ( $node ) use ( &$visit, &$questions ) {
-                if ( in_array( 'FAQPage', (array) ( $node['@type'] ?? [] ), true ) ) {
-                    foreach ( (array) ( $node['mainEntity'] ?? [] ) as $item ) {
-                        if ( is_string( $item['name'] ?? null ) && is_string( $item['acceptedAnswer']['text'] ?? null ) ) {
-                            $questions[ sac_verify_text( $item['name'] ) ] = sac_verify_text( $item['acceptedAnswer']['text'] );
-                        }
-                    }
-                }
-                foreach ( $node as $child ) if ( is_array( $child ) ) $visit( $child );
-            };
-            $visit( $data );
-        }
-        $shown = $marked = 0;
-        foreach ( $expected['faqs'] as $faq ) {
-            $q = sac_verify_text( $faq['question'] );
-            $a = sac_verify_text( $faq['answer'] );
-            if ( str_contains( $visible, $q ) && str_contains( $visible, $a ) ) $shown++;
-            if ( ( $questions[ $q ] ?? null ) === $a ) $marked++;
-        }
         if ( $expected['faqs'] ) {
-            $checks['faq_visible'] = $root ? sac_verify_check( count( $expected['faqs'] ), $shown ) : [ 'state' => 'unavailable', 'reason' => 'content_region_unknown' ];
-            $schema['faq_page'] = sac_verify_check( count( $expected['faqs'] ), $marked );
+            $planned_faq = sac_verify_faq_output( $post->ID, $doc, $root, $region, $expected['faqs'] );
+            $checks['faq_visible'] = $root ? sac_verify_check( $planned_faq['expected_count'], $planned_faq['visible_count'], $planned_faq['render_status'] )
+                : [ 'state' => 'unavailable', 'reason' => 'content_region_unknown' ];
+            if ( in_array( $planned_faq['render_status'], [ 'duplicate', 'mismatch' ], true ) ) $checks['faq_visible']['state'] = 'mismatch';
+            $schema['faq_page'] = $root ? sac_verify_check( $planned_faq['expected_count'], $planned_faq['matched_schema_count'] )
+                : [ 'state' => 'unavailable', 'reason' => 'content_region_unknown' ];
         } else {
             $schema['faq_page'] = [ 'state' => 'unavailable', 'reason' => 'other_faq_providers_may_render' ];
         }
@@ -224,5 +323,6 @@ function sac_verify_public_change( $post, $payload ) {
         $section['recommended_action'] = 'retry_cache_purge_and_verify';
     }
     return [ 'frontend_verification' => $section, 'structured_data_verification' => sac_verify_section( $schema ) + [ 'checked_at' => $checked ],
-        'media_verification' => sac_verify_section( $media ) + [ 'checked_at' => $checked ] ];
+        'media_verification' => sac_verify_section( $media ) + [ 'checked_at' => $checked ],
+        'faq' => sac_verify_faq_output( $post->ID, $doc, $root, $region ) + [ 'checked_at' => $checked ] ];
 }

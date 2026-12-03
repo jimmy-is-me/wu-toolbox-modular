@@ -160,3 +160,7 @@ ACF、Pods 及原生 Post Meta 由維護者依型別和權限註冊適配器。�
 ## v4.4.2 FAQ 前台
 
 FAQ API 與 Change Set 欄位不變。已審核的問答在單篇前台以可鍵盤操作的手風琴呈現，並依相同資料輸出 FAQPage。舊問答不需重新匯入，詳見 [FAQ 與文章目錄](FAQ-TOC-4.4.2.md)。
+
+## v4.5.0 FAQ 公開驗收
+
+`audit_content_seo` 與 Change Set 公開驗收新增 `faq`。先看 `render_status` 和 `content_region`，再核對資料庫、Schema、手風琴和正文問答的數量。`inline_only` 表示已找到結構化的正文問答。`assets_status` 記錄 HTML 中觀測到的資源引用。正文比較的 `frontend_verification.items.content.mismatches` 最多列出 20 筆差異。原有欄位及授權流程延續。欄位及排錯方式見 [FAQ 與 CPT 相容性](FAQ-CPT-COMPATIBILITY-4.5.0.md)。

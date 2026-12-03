@@ -300,11 +300,17 @@ try {
             $verify_route = '/content-changes/' . $more . '/verify';
             $stale = sac_fixture_request( $verify_route, 'GET', $access, [ 'frontend' => true ] );
             sac_fixture_assert( $stale['database_verification']['state'] === 'verified' && $stale['frontend_verification']['state'] === 'stale_cache'
-                && $stale['structured_data_verification']['state'] === 'mismatch', 'Old cached HTML cannot pass public verification' );
+                && $stale['structured_data_verification']['state'] === 'mismatch' && $stale['faq']['render_status'] === 'missing', 'Old cached HTML cannot pass public verification' );
             $old = false;
             $fresh = sac_fixture_request( $verify_route, 'GET', $access, [ 'frontend' => true ] );
             sac_fixture_assert( $fresh['frontend_verification']['state'] === 'verified' && $fresh['structured_data_verification']['state'] === 'verified'
-                && $fresh['verification_status'] === 'partial', 'Fresh HTML and FAQ schema pass independently of an unavailable sitemap' );
+                && $fresh['verification_status'] === 'partial' && $fresh['faq']['render_status'] === 'inline_only'
+                && $fresh['faq']['accordion_count'] === 0, 'Fresh HTML shows inline FAQ independently of an unavailable sitemap' );
+            $body_check = sac_verify_public_change( get_post( $post ), [ 'values' => [], 'before' => [],
+                'expected' => [ 'content' => [ 'content' => '<h1>Verified updated heading</h1><p>Exactly missing paragraph &amp; detail.</p>' ] ] ] );
+            $difference = $body_check['frontend_verification']['items']['content']['mismatches'][0] ?? [];
+            sac_fixture_assert( $difference['type'] === 'p' && $difference['expected_text'] === 'Exactly missing paragraph & detail.'
+                && $difference['expected_count'] === 1 && $difference['actual_count'] === 0, 'Body diagnostics identify a specific missing element using normalized text' );
             sac_fixture_request( '/content-changes/' . $more . '/purge-cache', 'POST', $access );
             sac_fixture_assert( get_post( $post )->post_title === 'Verified updated heading', 'Cache retry does not rewrite content' );
         }

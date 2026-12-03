@@ -18,7 +18,7 @@ const html = execFileSync(process.env.PHP_BINARY || 'php', ['tests/faq-toc-fixtu
     const browser = await chromium.launch({headless:true, executablePath:process.env.WUTM_TEST_CHROME});
     const errors = [];
     try {
-        for (const width of [1440, 768, 390, 320]) {
+        for (const width of [1440, 1024, 768, 390, 320]) {
             const page = await browser.newPage({viewport:{width,height:900}});
             page.on('pageerror', e => errors.push(e.message));
             await page.goto(origin);
