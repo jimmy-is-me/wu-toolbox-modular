@@ -29,6 +29,7 @@ update_option('woocommerce_payuni-credit-subscription_settings',array_merge($sub
 $p=new WC_Product_Subscription();$p->set_name('一般商店月訂閱');$p->set_regular_price(66);$p->update_meta_data('_subscription_period','month');$p->update_meta_data('_subscription_period_interval',1);$p->save();
 $o=wc_create_order(['customer_id'=>$uid]);$o->add_product($p,1);$o->set_payment_method('payuni-credit-subscription');$o->set_currency('TWD');$o->set_billing_email('test@example.test');$o->calculate_totals();$o->save();$orders[]=$o;
 $sub=wcs_create_subscription(['order_id'=>$o->get_id(),'customer_id'=>$uid,'billing_period'=>'month','billing_interval'=>1,'start_date'=>gmdate('Y-m-d H:i:s')]);v392_check(!is_wp_error($sub),'Subscription created');$sub->add_product($p,1);$sub->set_payment_method('payuni-credit-subscription');$sub->set_currency('TWD');$sub->calculate_totals();$sub->save();
+WC()->initialize_session();
 $prior_cart=WC()->cart;
 WC()->cart=new WC_Cart();
 $single=new WC_Product_Simple();
@@ -37,6 +38,7 @@ $single->set_regular_price(180);
 $single->save();
 $scheme=new WCS_ATT_Scheme(['data'=>['id'=>'monthly','subscription_period'=>'month','subscription_period_interval'=>1]]);
 WCS_ATT_Product_Schemes::set_subscription_schemes($single,['monthly'=>$scheme]);
+WCS_ATT_Product_Schemes::set_subscription_scheme($single,false);
 WC()->cart->cart_contents=['fixture'=>['data'=>$single]];
 $gateway_id='payuni-credit-subscription';
 $available=[$gateway_id=>$gateway,'other'=>new stdClass()];
