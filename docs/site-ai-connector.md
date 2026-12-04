@@ -163,4 +163,6 @@ FAQ API 與 Change Set 欄位不變。已審核的問答在單篇前台以可鍵
 
 ## v4.5.0 FAQ 公開驗收
 
+v4.5.1 的 MCP 工具提示優先使用 `faqs` 欄位。當正文連續的 WordPress 詳細資料問答全部符合已核准 FAQ，前台會以同一組 SAC 手風琴呈現原文字與格式；有不符的內容維持原始呈現。
+
 `audit_content_seo` 與 Change Set 公開驗收新增 `faq`。先看 `render_status` 和 `content_region`，再核對資料庫、Schema、手風琴和正文問答的數量。`inline_only` 表示已找到結構化的正文問答。`assets_status` 記錄 HTML 中觀測到的資源引用。正文比較的 `frontend_verification.items.content.mismatches` 最多列出 20 筆差異。原有欄位及授權流程延續。欄位及排錯方式見 [FAQ 與 CPT 相容性](FAQ-CPT-COMPATIBILITY-4.5.0.md)。

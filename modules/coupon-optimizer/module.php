@@ -27,6 +27,7 @@ final class WUTM_Coupon_Optimizer {
         add_action('wp_loaded', array($this, 'apply_from_url'), 30);
         add_action('woocommerce_coupon_options', array($this, 'coupon_share_tools'), 10, 2);
         add_action('woocommerce_coupon_options_usage_restriction', array($this, 'allowed_email_selector'), 20, 2);
+        add_action('woocommerce_coupon_options', array($this, 'coupon_visibility_field'), 20, 2);
         add_action('woocommerce_process_shop_coupon_meta', array($this, 'save_allowed_email_selector'), 99, 2);
         add_action('wp_ajax_wutm_coupon_email_search', array($this, 'search_customer_emails'));
         add_filter('woocommerce_package_rates', array($this, 'make_coupon_shipping_free'), 100, 2);
@@ -71,7 +72,7 @@ final class WUTM_Coupon_Optimizer {
         if (!current_user_can('manage_woocommerce')) wp_die('您沒有管理折價券優化的權限。');
         $o = $this->options;
         ?>
-        <div class="wrap"><h1>🏷️ 折價券優化</h1><p>集中設定前台可用折價券、一鍵套用連結、推廣 QR Code 與會員中心折價券頁面。</p>
+        <div class="wrap"><h1>折價券優化</h1><p>集中設定前台可用折價券、一鍵套用連結、推廣 QR Code 與會員中心折價券頁面。</p>
             <form method="post" action="options.php"><div style="max-width:860px;padding:20px 24px;background:#fff;border:1px solid #c3c4c7;border-radius:7px"><?php settings_fields('wutm_coupon_optimizer_group'); ?>
                 <table class="form-table"><tr><th>顯示位置</th><td><?php foreach (array('show_cart'=>'購物車頁面顯示可用折價券','show_checkout'=>'結帳頁面顯示可用折價券','show_account'=>'會員中心加入「我的折價券」','show_share_tools'=>'折價券後台顯示推廣連結、QR Code 與統計') as $key=>$label) : ?><label style="display:block;margin-bottom:9px"><input type="checkbox" name="<?php echo esc_attr(self::OPTION . '[' . $key . ']'); ?>" value="1" <?php checked(!empty($o[$key])); ?>> <?php echo esc_html($label); ?></label><?php endforeach; ?></td></tr>
                     <tr><th>訪客提示</th><td><label><input type="checkbox" name="<?php echo esc_attr(self::OPTION); ?>[show_guest_notice]" value="1" <?php checked(!empty($o['show_guest_notice'])); ?>> 未登入時顯示登入／註冊提示</label><br><input type="text" class="large-text" style="margin-top:9px" name="<?php echo esc_attr(self::OPTION); ?>[guest_notice]" value="<?php echo esc_attr($o['guest_notice']); ?>"></td></tr>
@@ -88,14 +89,14 @@ final class WUTM_Coupon_Optimizer {
         $rendered = true;
         if (!is_user_logged_in()) {
             if (empty($this->options['show_guest_notice'])) return;
-            echo '<div class="wutm-coupon-guest"><span>🎁 ' . esc_html($this->options['guest_notice']) . '</span><a class="wutm-coupon-login" href="' . esc_url(wc_get_page_permalink('myaccount')) . '">前往登入／註冊</a></div>';
+            echo '<div class="wutm-coupon-guest"><span>' . esc_html($this->options['guest_notice']) . '</span><a class="wutm-coupon-login" href="' . esc_url(wc_get_page_permalink('myaccount')) . '">前往登入／註冊</a></div>';
             return;
         }
         $coupons = $this->available_coupons(true);
         if (!$coupons) return;
         $applied = WC()->cart ? array_map('wc_format_coupon_code', WC()->cart->get_applied_coupons()) : array();
         $destination = is_checkout() ? wc_get_checkout_url() : wc_get_cart_url();
-        echo '<section class="wutm-coupon-box"><h3>🏷️ 點擊即可套用折價券</h3><div class="wutm-coupon-grid">';
+        echo '<section class="wutm-coupon-box"><h3>點擊即可套用折價券</h3><div class="wutm-coupon-grid">';
         foreach ($coupons as $coupon) {
             $code = $coupon->get_code();
             $is_applied = in_array(wc_format_coupon_code($code), $applied, true);
@@ -134,6 +135,7 @@ final class WUTM_Coupon_Optimizer {
             try {
                 $coupon = new WC_Coupon($id);
                 if (!$coupon->get_id() || ($coupon->get_date_expires() && $coupon->get_date_expires()->getTimestamp() < time())) continue;
+                if (get_post_meta($id, '_wutm_coupon_visibility', true) === 'hidden') continue;
                 if ($coupon->get_usage_limit() > 0 && $coupon->get_usage_count() >= $coupon->get_usage_limit()) continue;
                 if (!$this->email_allowed($coupon)) continue;
                 if ($this->used_up_by_current_user($coupon)) continue;
@@ -179,6 +181,8 @@ final class WUTM_Coupon_Optimizer {
     }
 
     private function discount_text(WC_Coupon $coupon): string {
+        if ($coupon->get_free_shipping() && (float) $coupon->get_amount() === 0.0) return '免運費';
+        if ($coupon->get_free_shipping()) return ($coupon->get_discount_type() === 'percent' ? esc_html(wc_format_decimal($coupon->get_amount())) . '% 折扣' : '折抵 ' . wc_price($coupon->get_amount())) . ' ＋免運費';
         if ($coupon->get_discount_type() === 'percent') return esc_html(wc_format_decimal($coupon->get_amount())) . '% 折扣';
         return '折抵 ' . wc_price($coupon->get_amount());
     }
@@ -209,8 +213,22 @@ final class WUTM_Coupon_Optimizer {
         echo '</select><span class="description">可下拉搜尋已註冊會員，也可直接輸入完整 Email；多筆請按 Enter 加入。支援 *@example.com 網域規則。</span></p>';
     }
 
+    public function coupon_visibility_field($coupon_id, $coupon): void {
+        $saved = get_post_meta($coupon_id, '_wutm_coupon_visibility', true);
+        $is_new = !$coupon_id || get_post_status($coupon_id) === 'auto-draft';
+        $visible = $saved === 'public' || ($saved === '' && !$is_new);
+        echo '<div class="options_group"><p class="form-field"><label for="wutm_coupon_public">折價券公開顯示</label>';
+        echo '<input type="hidden" name="wutm_coupon_visibility_present" value="1">';
+        echo '<input type="checkbox" id="wutm_coupon_public" name="wutm_coupon_public" value="1" ' . checked($visible, true, false) . '>';
+        echo '<span class="description">勾選後，符合條件的會員可在折價券清單看到。未勾選時，取得代碼或連結的顧客仍可依使用限制套用；代碼可能被轉傳。指定對象請使用「允許的電子郵件」。</span></p></div>';
+    }
+
     public function save_allowed_email_selector($coupon_id, $coupon = null): void {
         if (!current_user_can('manage_woocommerce')) return;
+        if (isset($_POST['wutm_coupon_visibility_present'])) {
+            update_post_meta($coupon_id, '_wutm_coupon_visibility', isset($_POST['wutm_coupon_public']) ? 'public' : 'hidden');
+        }
+        if (!isset($_POST['wutm_allowed_customer_emails']) && !isset($_POST['wutm_coupon_visibility_present'])) return;
         $values = isset($_POST['wutm_allowed_customer_emails']) ? (array) wp_unslash($_POST['wutm_allowed_customer_emails']) : array();
         $emails = array();
         foreach ($values as $value) {
@@ -359,6 +377,7 @@ final class WUTM_Coupon_Optimizer {
         $columns['wutm_coupon_link'] = '套用連結';
         $columns['wutm_coupon_qr'] = 'QR Code';
         $columns['wutm_coupon_usage'] = '使用統計';
+        $columns['wutm_coupon_visibility'] = '前台顯示';
         return $columns;
     }
 
@@ -367,6 +386,10 @@ final class WUTM_Coupon_Optimizer {
         $coupon = new WC_Coupon($post_id);
         if (!$coupon->get_id()) return;
         $url = $this->share_url($coupon);
+        if ($column === 'wutm_coupon_visibility') {
+            $hidden = get_post_meta($post_id, '_wutm_coupon_visibility', true) === 'hidden';
+            echo esc_html($hidden ? '不公開顯示' : ($coupon->get_email_restrictions() ? '公開顯示・限指定 Email' : '公開顯示'));
+        }
         if ($column === 'wutm_coupon_link') echo '<input type="text" readonly value="' . esc_attr($url) . '" style="width:100%;font-size:11px" onclick="this.select()">';
         if ($column === 'wutm_coupon_qr') {
             $qr = 'https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=' . rawurlencode($url);
@@ -423,6 +446,7 @@ final class WUTM_Coupon_Optimizer {
         wp_register_style('wutm-coupon-optimizer', false, array(), WUTM_VERSION);
         wp_enqueue_style('wutm-coupon-optimizer');
         wp_add_inline_style('wutm-coupon-optimizer', '.wutm-coupon-guest{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:0 0 22px;padding:14px 18px;border:1px solid #fde68a;border-radius:8px;background:#fffbeb;color:#854d0e}.wutm-coupon-login,.wutm-coupon-apply{display:inline-block;padding:7px 13px;border-radius:5px;background:#8b1d1d;color:#fff!important;text-decoration:none!important;font-size:13px;font-weight:700;white-space:nowrap}.wutm-coupon-box{margin:0 0 26px;padding:18px 20px;border:1px dashed #cbd5e1;border-radius:9px;background:#f8fafc}.wutm-coupon-box h3{margin:0 0 14px;font-size:15px}.wutm-coupon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:13px}.wutm-coupon-card{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 15px;border:1px solid #e2e8f0;border-radius:7px;background:#fff;transition:.2s}.wutm-coupon-card:hover{border-color:#8b1d1d;box-shadow:0 2px 7px rgba(15,23,42,.06)}.wutm-coupon-card.is-applied{border-color:#86efac;background:#f0fdf4}.wutm-coupon-card>div{display:flex;flex-direction:column}.wutm-coupon-card strong{color:#8b1d1d;font-size:16px;letter-spacing:.3px}.wutm-coupon-card span{color:#15803d;font-size:13px;font-weight:700}.wutm-coupon-card small{margin-top:2px;color:#64748b;font-size:11.5px}.wutm-coupon-applied{padding:7px 12px;border-radius:5px;background:#16a34a;color:#fff!important;font-size:12px!important}.wutm-account-coupons{margin-top:18px}@media(max-width:600px){.wutm-coupon-guest{align-items:flex-start;flex-direction:column}.wutm-coupon-grid{grid-template-columns:1fr}}');
+        wp_add_inline_style('wutm-coupon-optimizer', '.wutm-coupon-box,.wutm-coupon-guest{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:20px}.wutm-coupon-grid{gap:12px}.wutm-coupon-card{min-width:0;border-radius:10px;padding:16px;box-shadow:0 1px 3px rgba(15,23,42,.04)}.wutm-coupon-card strong{overflow-wrap:anywhere}.wutm-coupon-apply,.wutm-coupon-login{border-radius:8px}.wutm-coupon-card:focus-within{outline:2px solid currentColor;outline-offset:2px}');
     }
 }
 
