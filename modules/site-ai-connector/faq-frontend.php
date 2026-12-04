@@ -53,6 +53,7 @@ function sac_append_frontend_faq( $post_id, $content ) {
 
     $questions = [];
     foreach ( $faqs as $faq ) $questions[ sac_faq_text( $faq['question'] ) ][] = sac_faq_text( $faq['answer'] );
+    $content = sac_style_native_faq_details( $content, $questions );
     $doc = sac_verify_document( '<body>' . $content . '</body>' );
     $root = $doc ? $doc->query( '//body' )->item( 0 ) : null;
     $existing = $root ? sac_faq_pairs( $doc, $root, $questions ) : [];
@@ -70,6 +71,35 @@ function sac_append_frontend_faq( $post_id, $content ) {
     $schema = $visible && ! $foreign_schema ? sac_frontend_faq_schema( $visible ) : '';
     $html = $accordion ? sac_frontend_faq_accordion( $accordion ) : '';
     return $html || $schema ? $content . '<div data-sac-faq-output="' . (int) $post_id . '">' . $html . $schema . '</div>' : $content;
+}
+
+/**
+ * Style a contiguous run of WordPress details only when every question and
+ * answer matches this post's approved FAQ data. Preserve the original HTML.
+ */
+function sac_style_native_faq_details( $content, $questions ) {
+    $pattern = '~(?:<details\b[^>]*class="[^"]*\bwp-block-details\b[^"]*"[^>]*>.*?</details>\s*)+~is';
+    return preg_replace_callback( $pattern, static function ( $match ) use ( $questions ) {
+        if ( preg_match( '/class="[^"]*\bsac-faq-item\b/i', $match[0] ) ) return $match[0];
+        $doc = sac_verify_document( '<body>' . $match[0] . '</body>' );
+        $root = $doc ? $doc->query( '//body' )->item( 0 ) : null;
+        if ( ! $root ) return $match[0];
+        $pairs = sac_faq_pairs( $doc, $root, $questions );
+        $details = $doc->query( './/details', $root );
+        $matched = 0;
+        foreach ( $pairs as $question => $answers ) {
+            foreach ( $answers as $answer ) {
+                if ( in_array( $answer['answer'], $questions[ $question ] ?? [], true ) ) $matched++;
+            }
+        }
+        if ( ! $matched || $matched !== $details->length ) return $match[0];
+        $html = preg_replace( '/class="([^"]*\bwp-block-details\b[^"]*)"/i', 'class="$1 sac-faq-item"', $match[0] );
+        $html = preg_replace( '~(<summary\b[^>]*>)(.*?)(</summary>)~is', '$1<h3>$2</h3><span class="sac-faq-chevron" aria-hidden="true"></span>$3', $html );
+        $html = preg_replace( '~(</summary>)(.*?)(</details>)~is', '$1<div class="sac-faq-answer">$2</div>$3', $html );
+        wp_enqueue_style( 'sac-faq', WUTM_URL . 'assets/css/sac-faq.css', [], WUTM_VERSION );
+        wp_enqueue_script( 'sac-faq', WUTM_URL . 'assets/js/sac-faq.js', [], WUTM_VERSION, true );
+        return '<section class="sac-faq-block"><div class="sac-faq-header"><div class="sac-faq-modes" role="group" aria-label="問答展開方式" hidden><button type="button" data-faq-mode="single" aria-pressed="false">單項展開</button><button type="button" data-faq-mode="multi" aria-pressed="true">多項展開</button></div></div>' . $html . '</section>';
+    }, $content ) ?? $content;
 }
 
 function sac_render_frontend_faq( $content ) {

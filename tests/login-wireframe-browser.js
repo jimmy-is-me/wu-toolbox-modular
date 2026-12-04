@@ -10,7 +10,7 @@ const root=path.resolve(__dirname,'..');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'No overflow '+width);
  for(const selector of ['#user_login','#user_pass','.wp-hide-pw','.wu-captcha-refresh-btn','.wu-captcha-field input','.button-primary'])assert.equal(Math.round((await page.locator(selector).boundingBox()).height),56,selector);
  await page.locator('#user_login').fill('test-user');await page.locator('#user_pass').fill('test-password');assert.equal(await page.locator('#user_pass').inputValue(),'test-password');
- assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundSize),'40px 40px, 40px 40px');
+ assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundImage),'none');
  await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.button-primary').evaluate(e=>getComputedStyle(e).transitionDuration),'0s');
  await page.setViewportSize({width,height:420});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  if(process.argv[2]){fs.mkdirSync(process.argv[2],{recursive:true});await page.setViewportSize({width,height:900});await page.screenshot({path:path.join(process.argv[2],`login-${width}.png`),fullPage:true});}

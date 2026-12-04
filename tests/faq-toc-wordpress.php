@@ -82,6 +82,14 @@ try {
         [ $root, $region ] = sac_verify_content_region( $doc, $id );
         $faq = sac_verify_faq_output( $id, $doc, $root, $region );
         faq_toc_check( $faq['render_status'] === 'inline_only' && $faq['inline_count'] === 2 && $faq['schema_count'] === 2 && $faq['accordion_count'] === 0, 'Exact inline questions and answers retain one matching schema' );
+        $native = '<details class="wp-block-details" open><summary>安全問題？</summary><p>保留 <strong>格式</strong> 與文字。</p></details>' .
+            '<details class="wp-block-details"><summary>第二題？</summary><p>第二個答案。</p></details>';
+        $styled = sac_append_frontend_faq( $id, $native );
+        faq_toc_check( substr_count( $styled, 'class="sac-faq-block"' ) === 1 && substr_count( $styled, 'sac-faq-item' ) === 2
+            && substr_count( $styled, 'FAQPage' ) === 1 && str_contains( $styled, '<strong>格式</strong>' ), 'Matching native details retain content and use one SAC accordion' );
+        faq_toc_check( sac_append_frontend_faq( $id, $styled ) === $styled, 'Repeated filtering keeps one accordion' );
+        $unrelated = '<details class="wp-block-details"><summary>其他功能</summary><p>不相關內容</p></details>';
+        faq_toc_check( str_contains( sac_append_frontend_faq( $id, $unrelated ), $unrelated ), 'Unrelated details retain original markup' );
         $conflict = sac_append_frontend_faq( $id, '<h3>安全問題？</h3><p>不同回答。</p>' );
         $doc = sac_verify_document( '<main>' . $conflict . '</main>' );
         [ $root, $region ] = sac_verify_content_region( $doc, $id );

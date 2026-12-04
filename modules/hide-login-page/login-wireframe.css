@@ -26,3 +26,17 @@ body.login .language-switcher{padding:0 16px 24px}
 body.login .language-switcher select,body.login .language-switcher .button{min-height:56px;border-radius:16px;border-color:#e2e8f0;color:#0f172a;background:#fff}
 @media(max-width:480px){body.login #login{padding:40px 20px calc(24px + env(safe-area-inset-bottom))}body.login #login form{padding:22px}.wutm-login-intro p{margin-bottom:24px}}
 @media(prefers-reduced-motion:reduce){body.login #login *{transition:none!important;transform:none!important}}
+
+/* A centered login surface using WordPress' own form and authentication hooks. */
+body.login{background:#fafafa}
+body.login #login{width:min(520px,100%);padding:72px 32px 40px}
+body.login #login h1 a{margin:0 auto 24px}
+.wutm-login-intro{text-align:center}
+.wutm-login-intro h2{font-size:30px;color:#171717}
+.wutm-login-intro p{font-size:16px;color:#64748b;margin-bottom:28px}
+body.login #login form{padding:32px 36px;border:1px solid #eee;border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,.08),0 2px 6px rgba(0,0,0,.04)}
+body.login #login input:is([type=text],[type=password],[type=email]),body.login #login select{border-color:#dedede;border-radius:12px}
+body.login #login .wp-hide-pw{border-radius:12px}
+body.login #login .button-primary{background:#171717;border-color:#171717;border-radius:12px;box-shadow:0 3px 8px rgba(0,0,0,.12)}
+body.login #login .button-primary:hover{background:#333}
+@media(max-width:480px){body.login #login{padding:36px 20px calc(24px + env(safe-area-inset-bottom))}body.login #login form{padding:24px 20px}}
