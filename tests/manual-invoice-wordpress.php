@@ -92,6 +92,26 @@ try {
     wutm_mi_assert(!WUTM_Manual_Invoice_Repository::history($a, 0)['entries'], 'Failed save left an audit entry.');
     wutm_mi_assert(WUTM_Manual_Invoice_Service::state(wc_get_order($a))['revision'] === 0, 'Failed save changed order.');
 
+    if ($mode === 'sync') {
+        $fail_backup = static function ($check, $id, $key) use ($a) {
+            return (int) $id === $a && $key === '_wutm_mi_note' ? false : $check;
+        };
+        add_filter('add_post_metadata', $fail_backup, 10, 3);
+        try {
+            try {
+                WUTM_Manual_Invoice_Repository::save($a, wutm_mi_input(), $settings);
+                throw new LogicException('A missing backup record did not abort the transaction.');
+            } catch (RuntimeException $error) {
+                wutm_mi_assert($error->getMessage() === '無法確認 HPOS 相容模式的發票資料同步。', 'Unexpected backup failure.');
+            }
+        } finally {
+            remove_filter('add_post_metadata', $fail_backup, 10);
+        }
+        wutm_mi_assert(!WUTM_Manual_Invoice_Repository::history($a, 0)['entries'], 'A failed backup left history.');
+        wutm_mi_assert(WUTM_Manual_Invoice_Service::state(wc_get_order($a))['revision'] === 0, 'A failed backup left current meta.');
+        wutm_mi_assert(!get_post_meta($a, '_wutm_mi_revision', true), 'A failed backup left mirrored meta.');
+    }
+
     $issued = WUTM_Manual_Invoice_Repository::save($a, wutm_mi_input(), $settings);
     wutm_mi_assert($issued['number'] === 'AB00001234' && $issued['revision'] === 1, 'Normalization or revision failed.');
     wutm_mi_assert($issued === WUTM_Manual_Invoice_Repository::save($a, wutm_mi_input(), $settings), 'Duplicate submission incorrectly created a revision.');

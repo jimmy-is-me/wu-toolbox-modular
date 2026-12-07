@@ -61,9 +61,14 @@ final class WUTM_Manual_Invoice_Repository {
         return $value;
     }
 
-    private static function verified_meta(int $order_id, array $expected): void {
+    private static function verified_meta(int $order_id, array $expected, bool $verify_backup = false): void {
         global $wpdb;
         [, , , , $meta_table, $owner] = self::storage();
+        if ($verify_backup) {
+            // Keep uncommitted backup values out of the shared WordPress meta cache.
+            $meta_table = $wpdb->postmeta;
+            $owner = 'post_id';
+        }
         $placeholders = implode(',', array_fill(0, count($expected), '%s'));
         $actual = $wpdb->get_results($wpdb->prepare(
             "SELECT meta_key, meta_value FROM {$meta_table}
@@ -73,7 +78,9 @@ final class WUTM_Manual_Invoice_Repository {
         self::verify_query();
         foreach ($expected as $key => $value) {
             if (!isset($actual[$key]) || $actual[$key]->meta_value !== (string) $value) {
-                throw new RuntimeException('手動發票資料寫入未完成。');
+                throw new RuntimeException($verify_backup
+                    ? '無法確認 HPOS 相容模式的發票資料同步。'
+                    : '手動發票資料寫入未完成。');
             }
         }
     }
@@ -244,7 +251,7 @@ final class WUTM_Manual_Invoice_Repository {
             }
             self::verified_meta($order_id, $expected);
             if (self::hpos() && get_option('woocommerce_custom_orders_table_data_sync_enabled') === 'yes') {
-                self::verify_backup($order_id, $expected);
+                self::verified_meta($order_id, $expected, true);
             }
             if ($wpdb->query('COMMIT') === false) {
                 throw new RuntimeException('無法確認發票資料交易結果。');
@@ -259,16 +266,5 @@ final class WUTM_Manual_Invoice_Repository {
             $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
             $wpdb->suppress_errors($suppress);
         }
-    }
-
-    private static function verify_backup(int $order_id, array $expected): void {
-        global $wpdb;
-        wp_cache_delete($order_id, 'post_meta');
-        foreach ($expected as $key => $value) {
-            if (get_post_meta($order_id, $key, true) !== (string) $value) {
-                throw new RuntimeException('無法確認 HPOS 相容模式的發票資料同步。');
-            }
-        }
-        self::verify_query();
     }
 }
