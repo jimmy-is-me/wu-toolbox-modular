@@ -199,8 +199,16 @@ jobs:
           set -euo pipefail
           wp_fixture() { php "$RUNNER_TEMP/wutm-wp-cli.phar" --path="$RUNNER_TEMP/wutm-media-wp" "$@"; }
           original_hpos="$(wp_fixture option get woocommerce_custom_orders_table_enabled)"
-          original_sync="$(wp_fixture option get woocommerce_custom_orders_table_data_sync_enabled)"
-          trap 'wp_fixture option update woocommerce_custom_orders_table_data_sync_enabled "$original_sync"; wp_fixture option update woocommerce_custom_orders_table_enabled "$original_hpos"' EXIT
+          original_sync="$(wp_fixture eval 'echo get_option("woocommerce_custom_orders_table_data_sync_enabled", "");')"
+          restore_wc_storage() {
+            if [[ -n "$original_sync" ]]; then
+              wp_fixture option update woocommerce_custom_orders_table_data_sync_enabled "$original_sync"
+            else
+              wp_fixture option delete woocommerce_custom_orders_table_data_sync_enabled
+            fi
+            wp_fixture option update woocommerce_custom_orders_table_enabled "$original_hpos"
+          }
+          trap restore_wc_storage EXIT
           wp_fixture wc cot sync
           wp_fixture option update woocommerce_custom_orders_table_data_sync_enabled no
           wp_fixture option update woocommerce_custom_orders_table_enabled no
