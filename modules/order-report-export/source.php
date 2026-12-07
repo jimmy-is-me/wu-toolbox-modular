@@ -710,7 +710,7 @@ if ( ! class_exists( 'WUTM_Order_Report_Export_V3' ) ) {
 			);
 		}
 
-		private static function order_data( $order ) {
+		private static function order_data( $order, $fields = null ) {
 			$date = $order->get_date_created();
 
 			$billing_name = trim( $order->get_billing_last_name() . ' ' . $order->get_billing_first_name() );
@@ -723,7 +723,8 @@ if ( ! class_exists( 'WUTM_Order_Report_Export_V3' ) ) {
 			}
 
 			$total  = (float) $order->get_total();
-			$refund = abs( (float) $order->get_total_refunded() );
+			$refund = null === $fields || isset( $fields['refund_total'] ) || isset( $fields['net_total'] )
+				? abs( (float) $order->get_total_refunded() ) : 0.0;
 
 			return array(
 				'order_number'     => (string) $order->get_order_number(),
@@ -731,7 +732,7 @@ if ( ! class_exists( 'WUTM_Order_Report_Export_V3' ) ) {
 				'order_status'     => wc_get_order_status_name( $order->get_status() ),
 				'currency'         => $order->get_currency(),
 				'payment_method'   => $order->get_payment_method_title(),
-				'shipping_method'  => $order->get_shipping_method(),
+				'shipping_method'  => null === $fields || isset( $fields['shipping_method'] ) ? $order->get_shipping_method() : '',
 				'billing_name'     => $billing_name,
 				'billing_email'    => $order->get_billing_email(),
 				'billing_phone'    => $order->get_billing_phone(),
@@ -875,17 +876,22 @@ if ( ! class_exists( 'WUTM_Order_Report_Export_V3' ) ) {
 
 		// CSV 與預覽共用，包含文字保護、金額及自訂 Meta。
 		private static function export_rows( $order, $s, $fields ) {
-						$base  = self::order_data( $order );
+						$invoice = array();
+						$needs_items = 'item' === $s['mode'];
 						foreach ( $fields as $key => $field ) {
 							if ( 0 === strpos( $key, 'wutm_mi_' ) ) {
-								$base[ $key ] = apply_filters( 'wutm_order_report_invoice_value', '', $key, $order );
+								$invoice[ $key ] = apply_filters( 'wutm_order_report_invoice_value', '', $key, $order );
 							}
+							$needs_items = $needs_items || 'item' === $field['level'] || 'item' === ( $field['meta_scope'] ?? '' );
 						}
+						$base = self::order_data( $order, $invoice ? $fields : null ) + $invoice;
 						$items = array();
 
-						foreach ( $order->get_items( 'line_item' ) as $item ) {
-							if ( $item instanceof WC_Order_Item_Product ) {
-								$items[] = self::item_data( $item );
+						if ( ! $invoice || $needs_items ) {
+							foreach ( $order->get_items( 'line_item' ) as $item ) {
+								if ( $item instanceof WC_Order_Item_Product ) {
+									$items[] = self::item_data( $item );
+								}
 							}
 						}
 
@@ -1016,6 +1022,45 @@ if ( ! class_exists( 'WUTM_Order_Report_Export_V3' ) ) {
 			}
 		}
 
+		/**
+		 * Invoice CSV exports use a descending ID cursor so inserts or removals on
+		 * other pages do not shift subsequent batches.
+		 */
+		private static function invoice_export_batch( array $args, int $before ): array {
+			$args['return'] = 'objects';
+
+			if ( ! $before ) {
+				return wc_get_orders( $args );
+			}
+
+			$order_util = \Automattic\WooCommerce\Utilities\OrderUtil::class;
+			if ( class_exists( $order_util ) && $order_util::custom_orders_table_usage_is_enabled() ) {
+				$args['field_query'] = array( array( 'field' => 'id', 'value' => $before, 'compare' => '<' ) );
+				return wc_get_orders( $args );
+			}
+
+			$args['wutm_mi_export_before'] = $before;
+			$mark_query = static function( array $query, array $original ): array {
+				if ( ! empty( $original['wutm_mi_export_before'] ) ) {
+					$query['wutm_mi_export_before'] = (int) $original['wutm_mi_export_before'];
+				}
+				return $query;
+			};
+			$bound_query = static function( string $where, WP_Query $query ): string {
+				global $wpdb;
+				$before = (int) $query->get( 'wutm_mi_export_before' );
+				return $before ? $where . $wpdb->prepare( " AND {$wpdb->posts}.ID < %d", $before ) : $where;
+			};
+			add_filter( 'woocommerce_order_data_store_cpt_get_orders_query', $mark_query, 10, 2 );
+			add_filter( 'posts_where', $bound_query, 10, 2 );
+			try {
+				return wc_get_orders( $args );
+			} finally {
+				remove_filter( 'posts_where', $bound_query, 10 );
+				remove_filter( 'woocommerce_order_data_store_cpt_get_orders_query', $mark_query, 10 );
+			}
+		}
+
 		private static function export_csv( $s ) {
 			$fields = array_filter(
 				$s['fields'],
@@ -1028,17 +1073,20 @@ if ( ! class_exists( 'WUTM_Order_Report_Export_V3' ) ) {
 				wp_die( '請至少勾選一個匯出欄位。', '欄位設定錯誤', array( 'back_link' => true ) );
 			}
 
+			$with_invoice_fields = (bool) array_filter( array_keys( $fields ), static function( $key ) {
+				return 0 === strpos( $key, 'wutm_mi_' );
+			} );
 			$args             = self::query_args( $s );
 			$args['paginate'] = false;
 			$args['page']     = 1;
 
 			try {
-				$ids = wc_get_orders( $args );
+				$batch = $with_invoice_fields ? self::invoice_export_batch( $args, 0 ) : wc_get_orders( $args );
 			} catch ( Throwable $e ) {
 				wp_die( '訂單讀取失敗，請查看網站錯誤紀錄。', '匯出失敗', array( 'back_link' => true ) );
 			}
 
-			if ( empty( $ids ) ) {
+			if ( empty( $batch ) ) {
 				self::redirect_notice( 'warning', '目前沒有符合條件的訂單。' );
 			}
 
@@ -1080,20 +1128,28 @@ if ( ! class_exists( 'WUTM_Order_Report_Export_V3' ) ) {
 
 				self::write_csv( $out, $headers );
 
-				$ceiling = max( array_map( 'intval', $ids ) );
+				$ceiling = $with_invoice_fields ? PHP_INT_MAX : max( array_map( 'intval', $batch ) );
 				$seen    = array();
+				$before  = 0;
 
-				while ( ! empty( $ids ) ) {
-					foreach ( $ids as $id ) {
-						$id = (int) $id;
-
-						if ( $id > $ceiling || isset( $seen[ $id ] ) ) {
-							continue;
+				while ( ! empty( $batch ) ) {
+					$batch_start = $before;
+					foreach ( $batch as $entry ) {
+						if ( $with_invoice_fields ) {
+							$order = $entry;
+							if ( $order instanceof WC_Order && ( ! $before || $order->get_id() < $before ) ) {
+								$before = $order->get_id();
+							} else {
+								continue;
+							}
+						} else {
+							$id = (int) $entry;
+							if ( $id > $ceiling || isset( $seen[ $id ] ) ) {
+								continue;
+							}
+							$seen[ $id ] = true;
+							$order = wc_get_order( $id );
 						}
-
-						$seen[ $id ] = true;
-						$order       = wc_get_order( $id );
-
 						if ( ! $order instanceof WC_Order ) {
 							continue;
 						}
@@ -1106,12 +1162,26 @@ if ( ! class_exists( 'WUTM_Order_Report_Export_V3' ) ) {
 
 					fflush( $out );
 
-					if ( connection_aborted() || count( $ids ) < self::BATCH ) {
+					if ( connection_aborted() || count( $batch ) < self::BATCH ) {
 						break;
 					}
 
-					$args['page']++;
-					$ids = wc_get_orders( $args );
+					if ( $with_invoice_fields ) {
+						if ( $before === $batch_start ) {
+							throw new RuntimeException( '發票報表未取得有效的訂單分批位置。' );
+						}
+						unset( $batch, $entry );
+						// Keep the request cache bounded without flushing a shared object cache.
+						if ( function_exists( 'wp_cache_supports' ) && wp_cache_supports( 'flush_runtime' ) ) {
+							wp_cache_flush_runtime();
+						} elseif ( ! wp_using_ext_object_cache() ) {
+							wp_cache_flush();
+						}
+						$batch = self::invoice_export_batch( $args, $before );
+					} else {
+						$args['page']++;
+						$batch = wc_get_orders( $args );
+					}
 				}
 
 			} catch ( Throwable $e ) {

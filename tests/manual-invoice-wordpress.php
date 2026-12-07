@@ -143,6 +143,15 @@ try {
     wutm_mi_assert(WUTM_Manual_Invoice_Export::value('', 'wutm_mi_note', wc_get_order($a)) === '=internal fixture', 'Explicit export cannot read note.');
     require_once WUTM_PATH . 'modules/order-report-export/source.php';
     WUTM_Manual_Invoice_Export::register();
+    $batch = new ReflectionMethod('WUTM_Order_Report_Export_V3', 'invoice_export_batch');
+    $query = ['type' => 'shop_order', 'include' => $orders, 'limit' => 2, 'page' => 1,
+        'orderby' => 'ID', 'order' => 'DESC', 'paginate' => false];
+    $ids = static function (array $orders): array {
+        return array_map(static function (WC_Order $order): int { return $order->get_id(); }, $orders);
+    };
+    wutm_mi_assert($ids($batch->invoke(null, $query, 0)) === [$d, $c], 'First invoice export batch returned wrong IDs.');
+    wutm_mi_assert($ids($batch->invoke(null, $query, $c)) === [$b, $a], 'Invoice export cursor skipped or repeated orders.');
+    wutm_mi_assert(!$batch->invoke(null, $query, $a), 'Invoice export cursor did not finish.');
     $report = new ReflectionMethod('WUTM_Order_Report_Export_V3', 'export_rows');
     $fields = WUTM_Manual_Invoice_Export::definitions([]);
     $picked = array_intersect_key($fields, array_flip(['wutm_mi_number', 'wutm_mi_tax_id', 'wutm_mi_note']));
