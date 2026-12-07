@@ -28,4 +28,4 @@
 
 ## 驗收
 
-候選版為 v4.5.2。正式版本號、Tag、Release ZIP 與 WordPress 自動更新驗收待發布核准後核對。測試應在隔離的 WordPress 與 WooCommerce 資料庫執行，可使用 `tests/manual-invoice-wordpress.php` 依序檢查 `legacy`、`hpos` 和 `sync`。測試需要設定 `WUTM_MANUAL_INVOICE_INTEGRATION=1`，並以專案測試站的管理員身分執行。
+手動發票管理自 v4.5.2 提供。測試應在隔離的 WordPress 與 WooCommerce 資料庫執行，可使用 `tests/manual-invoice-wordpress.php` 依序檢查 `legacy`、`hpos` 和 `sync`。測試需要設定 `WUTM_MANUAL_INVOICE_INTEGRATION=1`，並以專案測試站的管理員身分執行。
