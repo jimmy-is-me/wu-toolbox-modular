@@ -1,0 +1,60 @@
+.wutm-mi-detail { clear: both; padding: 1rem 0; }
+.wutm-mi-fields, .wutm-mi-readonly {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: .75rem;
+    margin: .75rem 0;
+}
+.wutm-mi-fields label { display: grid; gap: .3rem; }
+.wutm-mi-fields label:has(input[type="checkbox"]) { display: block; }
+.wutm-mi-fields input:not([type="checkbox"]), .wutm-mi-fields select, .wutm-mi-fields textarea {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+}
+.wutm-mi-fields .wutm-mi-wide { grid-column: 1 / -1; }
+.wutm-mi-readonly dt { font-weight: 600; }
+.wutm-mi-readonly dd { margin: .2rem 0 0; overflow-wrap: anywhere; }
+.wutm-mi-panel-form, .wutm-mi-filters, .wutm-mi-totals {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+.wutm-mi-filters { display: inline-flex; margin: .25rem; }
+.wutm-mi-filters input[type="search"] { width: 8rem; }
+.wutm-mi-totals { margin: 1rem 0; }
+.wutm-mi-totals a {
+    padding: .6rem .85rem;
+    border: 1px solid #c3c4c7;
+    border-radius: .5rem;
+    background: #fff;
+}
+.wutm-mi-badge {
+    display: inline-block;
+    padding: .14rem .48rem;
+    border-radius: .8rem;
+    white-space: nowrap;
+    background: #f0f0f1;
+    color: #3c434a;
+}
+.wutm-mi-badge[data-mi-status="issued"] { color: #164c35; background: #def4e7; }
+.wutm-mi-badge[data-mi-status="void"] { color: #8a2424; background: #fae7e7; }
+.wutm-mi-badge[data-mi-status="exempt"] { color: #284c73; background: #e5eef8; }
+.wutm-mi-panel nav { margin: 1rem 0; }
+.wutm-mi-panel th, .wutm-mi-panel td { min-width: 5rem; }
+.wutm-mi-provider, .wutm-mi-error { color: #8a2424; }
+#wutm-mi-dialog {
+    box-sizing: border-box;
+    width: min(36rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    border: 1px solid #c3c4c7;
+    border-radius: .75rem;
+    padding: 1rem 1.25rem;
+}
+#wutm-mi-dialog::backdrop { background: rgb(0 0 0 / .5); }
+.wutm-mi-dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.wutm-mi-history article { border-bottom: 1px solid #dcdcde; overflow-wrap: anywhere; white-space: pre-wrap; }
+.wutm-mi-history article p { margin: .35rem 0; }
+.wutm-mi-copy { margin-inline-start: .25rem !important; }
+.wutm-mi-copy[hidden], .wutm-mi-more[hidden] { display: none !important; }

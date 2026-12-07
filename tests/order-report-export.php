@@ -10,10 +10,11 @@ $source=str_replace("\t\t\t\t'wu-toolbox-modular',", "\t\t\t\t'woocommerce',",$s
 $source=str_replace("\t\t\twutm_admin_page_open('訂單報表匯出', '未設定日期就是全部期間。欄位預設只顯示常用項目，其餘可從下拉選單加入。');\n\t\t\techo '<div class=\"wctre-v3\">';", "\t\t\techo '<div class=\"wrap wctre-v3\">';\n\t\t\techo '<h1>WooCommerce 中文訂單報表匯出</h1>';\n\t\t\techo '<p>未設定日期就是全部期間。欄位預設只顯示常用項目，其餘可從下拉選單加入。</p>';",$source);
 $source=str_replace("\t\t\twutm_admin_page_close();\n",'',$source);
 $manifest=json_decode(file_get_contents(__DIR__.'/order-report-export-source.json'),true);
-rep_check(hash('sha256',rtrim($source,"\n"))===$manifest['imported_sha256'],'Every source function/JS/CSV behavior retained beyond explicit class/menu/page-wrapper changes and final newline');
+rep_check(hash('sha256',rtrim($source,"\n"))===$manifest['manual_invoice_adapted_sha256'],'Order report source matches the reviewed manual-invoice adapter and original import behavior');
 function is_admin(){return $GLOBALS['mode']!=='frontend';}
 function add_action($hook,$fn,$priority=10,...$args){$GLOBALS['hooks'][$hook][$priority][]=$fn;}
 function remove_action($hook,$fn,$priority=10){$GLOBALS['hooks'][$hook][$priority]=array_values(array_filter($GLOBALS['hooks'][$hook][$priority]??[],static function($other)use($fn){return $other!==$fn;}));}
+function apply_filters($hook,$value,...$args){return $value;}
 function current_user_can(...$args){return $GLOBALS['allowed'];}
 function get_current_user_id(){return 10;}
 function get_user_meta($id,$key,$single=true){return $GLOBALS['profiles'][$id][$key]??'';}

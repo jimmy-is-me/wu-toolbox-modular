@@ -58,6 +58,7 @@ final class WUTM_GitHub_Release_Updater {
         $release_notes = !empty($release['body']) ? wp_kses_post(wpautop($release['body'])) : '';
 
 		$changelog = '
+            <h4>4.5.2</h4><ul><li>WC 優化工具新增手動發票管理、訂單快速編輯、期別重複檢查與異動紀錄。</li><li>支援 HPOS 與相容性同步，可選擇整合報表、會員中心和顧客通知信。手動管理預設關閉。</li></ul>
             <h4>4.5.1</h4><ul><li>符合已核准問答的 WordPress FAQ 使用連接器手風琴風格，MCP 優先使用 FAQ 欄位。</li><li>登入頁更新為簡潔卡片，折價券新增公開顯示選項及免運說明。</li></ul>
             <h4>4.5.0</h4><ul><li>統一文章、區塊版型與知識庫的 FAQ 與 Schema 輸出，辨識正文及第三方既有問答。</li><li>AI 連接器新增公開 FAQ 的顯示方式、重複與差異診斷，並列出正文缺漏。</li></ul>
             <h4>4.4.9</h4><ul><li>PAYUNi 定期付款只在實際選擇訂閱或支付有訂閱關聯的訂單時顯示，付款前再核對訂閱關聯。</li></ul>
