@@ -109,7 +109,7 @@ function wutm_modules(): array {
         'spam-cleaner' => ['name' => '垃圾帳號清除', 'description' => '依使用者名稱關鍵字預覽並清理垃圾機器人帳號。', 'group' => '安全性', 'icon' => '🧹'],
         'transients-manager' => ['name' => 'Transients 管理', 'description' => '查看、搜尋及清理 WordPress Transients 過期暫存資料。', 'group' => '效能優化', 'icon' => '🧹'],
         'user-switcher' => ['name' => '使用者切換', 'description' => '管理員可快速切換會員帳號進行權限、訂單與前台功能測試。', 'group' => '後台介面', 'icon' => '🔄'],
-        'wc-optimization-tools' => ['name' => 'WC 優化工具', 'description' => '集中管理結帳與運送：台灣地址、離島配送、7-11 超商取貨、訂單備註、發票資訊，以及商品編輯與訂單流程優化。各功能可獨立開關。', 'group' => '電商優化工具', 'icon' => '🛠️', 'requires' => 'woocommerce'],
+        'wc-optimization-tools' => ['name' => 'WC 優化工具', 'description' => '集中管理結帳與運送：台灣地址、離島配送、7-11 超商取貨、訂單備註、發票資訊，以及商品編輯與訂單流程優化。各功能可獨立開關。', 'group' => '電商優化工具', 'icon' => '🛠️', 'requires' => 'woocommerce', 'related_pages' => ['wutm-manual-invoice']],
         'product-size-chart' => ['name' => '商品規格表', 'description' => '為每項商品自訂規格表欄位名稱與內容，可自由新增或移除欄位，並在前台以響應式表格呈現。', 'group' => '電商優化工具', 'icon' => '📋', 'requires' => 'woocommerce', 'settings_page' => 'wu-product-size-chart'],
         'product-list-layout'=>['name'=>'商品列表排列','description'=>'偵測後台商品清單欄位，自訂標籤、上下移動或隱藏，保留原排序及商品資料。','group'=>'電商優化工具','icon'=>'列','requires'=>'woocommerce','settings_page'=>'wu-product-list-layout'],
         'order-list-layout'=>['name'=>'訂單列表排列','description'=>'偵測傳統與 HPOS 訂單欄位，自訂標籤、移動順序或隱藏，保留其他外掛欄位與訂單資料。','group'=>'電商優化工具','icon'=>'list','requires'=>'woocommerce','settings_page'=>'wu-order-list-layout'],

@@ -192,6 +192,23 @@ jobs:
           grep -Fq 'v3.9.5 native orders passed:' "$RUNNER_TEMP/wutm-v395.log"
           php "$RUNNER_TEMP/wutm-wp-cli.phar" eval-file "$GITHUB_WORKSPACE/tests/v396-wordpress.php" --path="$RUNNER_TEMP/wutm-media-wp" --user=fixture | tee "$RUNNER_TEMP/wutm-v396.log"
           grep -Fq 'v3.9.6 native checkout passed:' "$RUNNER_TEMP/wutm-v396.log"
+      - name: Check manual invoice history, permissions and export across WooCommerce order stores
+        env:
+          WUTM_MANUAL_INVOICE_INTEGRATION: '1'
+        run: |
+          set -euo pipefail
+          wp_fixture() { php "$RUNNER_TEMP/wutm-wp-cli.phar" --path="$RUNNER_TEMP/wutm-media-wp" "$@"; }
+          original_hpos="$(wp_fixture option get woocommerce_custom_orders_table_enabled)"
+          original_sync="$(wp_fixture option get woocommerce_custom_orders_table_data_sync_enabled)"
+          trap 'wp_fixture option update woocommerce_custom_orders_table_data_sync_enabled "$original_sync"; wp_fixture option update woocommerce_custom_orders_table_enabled "$original_hpos"' EXIT
+          wp_fixture wc cot sync
+          wp_fixture option update woocommerce_custom_orders_table_data_sync_enabled no
+          wp_fixture option update woocommerce_custom_orders_table_enabled no
+          wp_fixture eval-file "$GITHUB_WORKSPACE/tests/manual-invoice-wordpress.php" legacy --user=fixture
+          wp_fixture option update woocommerce_custom_orders_table_enabled yes
+          wp_fixture eval-file "$GITHUB_WORKSPACE/tests/manual-invoice-wordpress.php" hpos --user=fixture
+          wp_fixture option update woocommerce_custom_orders_table_data_sync_enabled yes
+          wp_fixture eval-file "$GITHUB_WORKSPACE/tests/manual-invoice-wordpress.php" sync --user=fixture
       - name: Check member center against native WordPress and WooCommerce
         env:
           WUTM_MEDIA_INTEGRATION: '1'

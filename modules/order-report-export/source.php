@@ -85,7 +85,7 @@ if ( ! class_exists( 'WUTM_Order_Report_Export_V3' ) ) {
 		 * ---------------------------------------------------------- */
 
 		private static function definitions() {
-			return array(
+			return apply_filters( 'wutm_order_report_field_definitions', array(
 				'order_number'     => array( 'label' => '訂單編號', 'level' => 'order', 'type' => 'text', 'common' => 1 ),
 				'order_date'       => array( 'label' => '訂單建立日期', 'level' => 'order', 'type' => 'text', 'common' => 1 ),
 				'order_status'     => array( 'label' => '訂單狀態', 'level' => 'order', 'type' => 'text', 'common' => 1 ),
@@ -109,7 +109,7 @@ if ( ! class_exists( 'WUTM_Order_Report_Export_V3' ) ) {
 				'refund_total'     => array( 'label' => '累計退款金額（含稅）', 'level' => 'order_money', 'type' => 'money' ),
 				'net_total'        => array( 'label' => '訂單總額扣除退款', 'level' => 'order_money', 'type' => 'money' ),
 				'customer_note'    => array( 'label' => '顧客備註', 'level' => 'order', 'type' => 'text' ),
-			);
+			) );
 		}
 
 		private static function default_fields() {
@@ -222,7 +222,8 @@ if ( ! class_exists( 'WUTM_Order_Report_Export_V3' ) ) {
 				return true;
 			}
 
-			return 0 === strpos( $key, '_wc_order_attribution' )
+			return 0 === stripos( $key, '_wutm_mi_' )
+				|| 0 === strpos( $key, '_wc_order_attribution' )
 				|| 0 === strpos( $key, '_oembed_' );
 		}
 
@@ -328,7 +329,7 @@ if ( ! class_exists( 'WUTM_Order_Report_Export_V3' ) ) {
 						$scope = 'order';
 					}
 
-					if ( '' === $meta_key || strlen( $meta_key ) > 191 ) {
+					if ( '' === $meta_key || strlen( $meta_key ) > 191 || 0 === stripos( $meta_key, '_wutm_mi_' ) ) {
 						continue;
 					}
 
@@ -594,7 +595,14 @@ if ( ! class_exists( 'WUTM_Order_Report_Export_V3' ) ) {
 
 			$s = self::parse_settings();
 
-			update_user_meta( get_current_user_id(), self::META, $s );
+			$saved_settings = $s;
+			$definitions = self::definitions();
+			foreach ( self::settings()['fields'] as $key => $field ) {
+				if ( 0 === strpos( $key, 'wutm_mi_' ) && ! isset( $definitions[ $key ] ) ) {
+					$saved_settings['fields'][ $key ] = $field;
+				}
+			}
+			update_user_meta( get_current_user_id(), self::META, $saved_settings );
 
 			if ( 'save' === $op ) {
 				self::redirect_notice( 'success', '目前設定已儲存。' );
@@ -633,6 +641,9 @@ if ( ! class_exists( 'WUTM_Order_Report_Export_V3' ) ) {
 		 * ---------------------------------------------------------- */
 
 		private static function meta_value( $object, $key ) {
+			if ( 0 === stripos( $key, '_wutm_mi_' ) ) {
+				return '';
+			}
 			if ( ! is_object( $object ) || ! method_exists( $object, 'get_meta' ) ) {
 				return '';
 			}
@@ -865,6 +876,11 @@ if ( ! class_exists( 'WUTM_Order_Report_Export_V3' ) ) {
 		// CSV 與預覽共用，包含文字保護、金額及自訂 Meta。
 		private static function export_rows( $order, $s, $fields ) {
 						$base  = self::order_data( $order );
+						foreach ( $fields as $key => $field ) {
+							if ( 0 === strpos( $key, 'wutm_mi_' ) ) {
+								$base[ $key ] = apply_filters( 'wutm_order_report_invoice_value', '', $key, $order );
+							}
+						}
 						$items = array();
 
 						foreach ( $order->get_items( 'line_item' ) as $item ) {
@@ -880,7 +896,7 @@ if ( ! class_exists( 'WUTM_Order_Report_Export_V3' ) ) {
 								$row[] = self::csv_cell(
 									self::order_row_value( $key, $field, $order, $base, $items ),
 									$field['type'],
-									$s['text_guard']
+									$s['text_guard'] || 0 === strpos( $key, 'wutm_mi_' )
 								);
 							}
 
@@ -926,7 +942,7 @@ if ( ! class_exists( 'WUTM_Order_Report_Export_V3' ) ) {
 										$value = $item[ $key ];
 									}
 
-									$row[] = self::csv_cell( $value, $field['type'], $s['text_guard'] );
+									$row[] = self::csv_cell( $value, $field['type'], $s['text_guard'] || 0 === strpos( $key, 'wutm_mi_' ) );
 								}
 
 								yield $row;
@@ -1257,7 +1273,9 @@ if ( ! class_exists( 'WUTM_Order_Report_Export_V3' ) ) {
 			echo '<div class="wctre-table-wrap"><table class="widefat striped"><thead><tr><th>匯出</th><th>來源</th><th>匯出欄名</th><th>排序／移除</th></tr></thead><tbody id="wctre-fields">';
 
 			foreach ( $s['fields'] as $key => $field ) {
-				self::field_row( $key, $field, $definitions );
+				if ( 0 !== strpos( $key, 'wutm_mi_' ) || isset( $definitions[ $key ] ) ) {
+					self::field_row( $key, $field, $definitions );
+				}
 			}
 
 			echo '</tbody></table></div>';
