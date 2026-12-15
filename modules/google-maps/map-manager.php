@@ -42,9 +42,8 @@
  * ============================================================
  */
 
-if (!defined('ABSPATH')) {
-    exit;
-}
+defined('ABSPATH') || exit;
+require_once __DIR__ . '/direct.php';
 
 /**
  * ============================================================
@@ -2860,8 +2859,25 @@ iframe.wumetax-map__iframe {
 
 }
 
+.wumetax-map.wumetax-map--direct {
+    height:auto; max-width:min(100%,var(--wm-max-width)); background:#fff;
+    border:1px solid #e2e8f0; overflow-wrap:anywhere;
+}
+.wumetax-map--direct .wumetax-map__viewport {position:relative;height:var(--wm-height)}
+.wumetax-map--direct .wumetax-map__info {
+    position:static;width:100%;max-width:none;background:#fff;color:#141c2b;
+    box-shadow:none;padding:clamp(16px,3vw,24px);border-top:1px solid #e2e8f0;
+}
+.wumetax-map--direct .wumetax-map__title {color:#141c2b!important;font-size:19px!important}
+.wumetax-map--direct .wumetax-map__address {color:#475569}
+.wumetax-map--direct .wumetax-map__button {
+    background:#141c2b;border:0;border-radius:10px;padding:12px 18px;max-width:100%;
+}
+.wumetax-map--direct .wumetax-map__button:first-child {margin-top:0}
+@media(max-width:767px){
+    .wumetax-map--direct .wumetax-map__viewport {height:var(--wm-mobile-height)}
+}
 </style>
-
 CSS;
 }
 
@@ -2905,27 +2921,11 @@ function wutm_google_map_render(
             $map_id
         );
 
-    $get =
-        function(
-            $key,
-            $default = ''
-        )
-        use ($meta)
-        {
+    return wutm_google_map_output(array_map(static fn($values) => $values[0] ?? '', $meta), get_the_title($map_id), $overrides);
+}
 
-            return
-                isset(
-                    $meta[
-                        $key
-                    ][0]
-                )
-                ?
-                $meta[
-                    $key
-                ][0]
-                :
-                $default;
-        };
+function wutm_google_map_output($data, $title, $overrides, $direct = false) {
+    $get = static fn($key, $default = '') => $data[$key] ?? $default;
 
     /*
      * Data
@@ -3339,11 +3339,22 @@ function wutm_google_map_render(
      * ========================================================
      */
 
+    if ($embed_url && !$direct) {
+        $location = wutm_google_map_location($embed_url);
+        // Preserve legacy zoom and language settings for validated embed links.
+        if ($location && preg_match('~^https://[^/]+/maps/?\?~i', $embed_url)
+            && preg_match('/[?&]output=embed(?:&|$)/', $embed_url)) {
+            $location = [$embed_url, ''];
+        }
+        if ($location && $location[1] !== '') {
+            $address = $location[1];
+            $embed_url = '';
+        } elseif (!$location) {
+            $embed_url = '';
+        }
+    }
     if ($embed_url) {
-
-        $map_url =
-            $embed_url;
-
+        $map_url = $embed_url;
     } else {
 
         if (!$address) {
@@ -3370,10 +3381,7 @@ function wutm_google_map_render(
         '&query=' .
         rawurlencode($address);
 
-    /*
-     * Filter
-     */
-
+    if ($direct) $navigation_url = 'https://www.google.com/maps/dir/?api=1&destination=' . rawurlencode($address);
     $filter =
         wutm_google_map_filter_value(
             $style,
@@ -3441,6 +3449,7 @@ function wutm_google_map_render(
             $alignment
         );
 
+    if ($direct) $classes[] = 'wumetax-map--direct';
     if (
         $full_width === '1'
     ) {
@@ -3526,9 +3535,7 @@ function wutm_google_map_render(
 
             title="<?php
             echo esc_attr(
-                get_the_title(
-                    $map_id
-                )
+                $title
             );
             ?>"
 
@@ -3677,6 +3684,7 @@ add_shortcode(
 );
 
 function wutm_google_map_shortcode($atts) {
+    if (empty($atts['id'])) return wutm_google_map_direct_shortcode((array)$atts);
 
     $atts =
         shortcode_atts(
@@ -3785,22 +3793,7 @@ function wutm_google_map_register_block() {
             'api_version' =>
                 2,
 
-            'attributes' =>
-                array(
-
-                    'mapId' =>
-                        array(
-
-                            'type' =>
-                                'integer',
-
-                            'default' =>
-                                0,
-
-                        ),
-
-                ),
-
+            'attributes' => wutm_google_map_attributes(),
             'render_callback' =>
                 'wutm_google_map_block_render',
 
@@ -3812,25 +3805,9 @@ function wutm_google_map_block_render(
     $attributes
 ) {
 
-    $map_id =
-        isset(
-            $attributes['mapId']
-        )
-        ?
-        absint(
-            $attributes['mapId']
-        )
-        :
-        0;
-
-    if (!$map_id) {
-        return '';
-    }
-
-    return
-        wutm_google_map_render(
-            $map_id
-        );
+    $id = absint($attributes['mapId'] ?? 0);
+    $mode = $attributes['sourceMode'] ?? ($id ? 'managed' : 'direct');
+    return $mode === 'managed' ? wutm_google_map_render($id) : wutm_google_map_direct($attributes);
 }
 
 /**
@@ -3912,355 +3889,12 @@ function wutm_google_map_block_editor_assets() {
             );
     }
 
-    wp_register_script(
-        'wumetax-map-block-editor',
-        false,
-        array(
-            'wp-blocks',
-            'wp-element',
-            'wp-components',
-            'wp-block-editor',
-            'wp-i18n',
-        ),
-        '2.2.0',
-        true
-    );
-
-    wp_enqueue_script(
-        'wumetax-map-block-editor'
-    );
-
-    wp_add_inline_script(
-        'wumetax-map-block-editor',
-        'window.WUMETAX_MAP_OPTIONS = ' .
-        wp_json_encode(
-            $options,
-            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
-        ) .
-        ';',
-        'before'
-    );
-
-    $script = <<<'JS'
-
-(function () {
-
-    if (
-        !window.wp ||
-        !wp.blocks ||
-        !wp.element ||
-        !wp.components
-    ) {
-        return;
-    }
-
-    var el =
-        wp.element.createElement;
-
-    var registerBlockType =
-        wp.blocks.registerBlockType;
-
-    var SelectControl =
-        wp.components.SelectControl;
-
-    var Placeholder =
-        wp.components.Placeholder;
-
-    var Notice =
-        wp.components.Notice;
-
-    var options = [
-
-        {
-            label:
-                '請選擇地圖',
-
-            value:
-                0
-        }
-
-    ];
-
-    if (
-        Array.isArray(
-            window
-            .WUMETAX_MAP_OPTIONS
-        )
-    ) {
-
-        window
-        .WUMETAX_MAP_OPTIONS
-        .forEach(
-            function (item) {
-
-                options.push({
-
-                    label:
-                        item.label,
-
-                    value:
-                        parseInt(
-                            item.value,
-                            10
-                        )
-
-                });
-
-            }
-        );
-    }
-
-    registerBlockType(
-        'wumetax/map',
-        {
-
-            apiVersion:
-                2,
-
-            title:
-                'WUMETAX 地圖',
-
-            description:
-                '顯示「地圖管理」中建立的 Google Maps。',
-
-            icon:
-                'location-alt',
-
-            category:
-                'widgets',
-
-            keywords: [
-
-                'map',
-
-                'google',
-
-                '地圖',
-
-                'wumetax'
-
-            ],
-
-            attributes: {
-
-                mapId: {
-
-                    type:
-                        'integer',
-
-                    default:
-                        0
-                }
-
-            },
-
-            edit:
-                function (props) {
-
-                    var mapId =
-                        parseInt(
-                            props
-                            .attributes
-                            .mapId
-                            ||
-                            0,
-                            10
-                        );
-
-                    var selected =
-                        options.find(
-                            function (
-                                item
-                            ) {
-
-                                return (
-                                    parseInt(
-                                        item.value,
-                                        10
-                                    )
-                                    ===
-                                    mapId
-                                );
-
-                            }
-                        );
-
-                    var children = [];
-
-                    children.push(
-
-                        el(
-                            SelectControl,
-                            {
-
-                                label:
-                                    '選擇地點',
-
-                                value:
-                                    mapId,
-
-                                options:
-                                    options,
-
-                                onChange:
-                                    function (
-                                        value
-                                    ) {
-
-                                        props
-                                        .setAttributes(
-                                            {
-
-                                                mapId:
-                                                    parseInt(
-                                                        value,
-                                                        10
-                                                    )
-                                                    ||
-                                                    0
-
-                                            }
-                                        );
-
-                                    }
-
-                            }
-                        )
-
-                    );
-
-                    if (mapId) {
-
-                        children.push(
-
-                            el(
-                                'div',
-                                {
-
-                                    style: {
-
-                                        width:
-                                            '100%',
-
-                                        marginTop:
-                                            '12px',
-
-                                        padding:
-                                            '18px',
-
-                                        border:
-                                            '1px solid #dcdcde',
-
-                                        background:
-                                            '#f6f7f7',
-
-                                        borderRadius:
-                                            '4px'
-
-                                    }
-
-                                },
-
-                                el(
-                                    'strong',
-                                    null,
-
-                                    selected
-                                    ?
-                                    selected.label
-                                    :
-                                    (
-                                        '地圖 #' +
-                                        mapId
-                                    )
-                                ),
-
-                                el(
-                                    'p',
-                                    {
-
-                                        style: {
-
-                                            margin:
-                                                '8px 0 0',
-
-                                            color:
-                                                '#646970',
-
-                                            lineHeight:
-                                                '1.6'
-
-                                        }
-
-                                    },
-
-                                    '為避免拖慢區塊編輯器，後台不載入 Google Maps iframe；前台會依地圖管理設定正常顯示。'
-                                )
-
-                            )
-
-                        );
-
-                    } else {
-
-                        children.push(
-
-                            el(
-                                Notice,
-                                {
-
-                                    status:
-                                        'info',
-
-                                    isDismissible:
-                                        false
-
-                                },
-
-                                '請先選擇地圖。'
-                            )
-
-                        );
-
-                    }
-
-                    return el(
-                        Placeholder,
-                        {
-
-                            icon:
-                                'location-alt',
-
-                            label:
-                                'WUMETAX 地圖',
-
-                            instructions:
-                                '選擇「地圖管理」中建立的地點。'
-
-                        },
-
-                        children
-                    );
-
-                },
-
-            save:
-                function () {
-
-                    return null;
-
-                }
-
-        }
-    );
-
-})();
-
-JS;
-
-    wp_add_inline_script(
-        'wumetax-map-block-editor',
-        $script,
-        'after'
-    );
+    $handle = 'wumetax-map-block-editor';
+    wp_register_script($handle, WUTM_URL.'modules/google-maps/editor.js',
+        ['wp-blocks','wp-element','wp-components','wp-block-editor','wp-server-side-render'], WUTM_VERSION, true);
+    wp_enqueue_script($handle);
+    $config = ['options'=>$options, 'attributes'=>wutm_google_map_attributes()];
+    wp_add_inline_script($handle, 'window.wutmMapEditor = '.wp_json_encode(
+        $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+    ).';', 'before');
 }

@@ -11,6 +11,25 @@ WordPress 工具箱的模組化版本。每個功能都是獨立檔案，只有�
 
 WC 優化工具的操作方式請見[手動發票管理](docs/MANUAL-INVOICE.md)。
 
+## v4.5.3
+
+「Google 地圖」啟用後，插入「WUMETAX 地圖」即可輸入景點、地址、緯度與經度或完整 Google Maps 網址，按「預覽地圖」核對位置。定位依序採用專用網址、座標、主要輸入欄、地點名稱。名稱搜尋可能有同名結果，請核對後再發佈。支援 Google Maps 的 place、search、q、embed?pb 與 d/embed?mid 等格式，不代查短網址。僅有嵌入碼時可另填目的地供導航。預覽和前台載入地圖時會連線 Google，無須提供 API 金鑰。
+
+既有地圖可切換來源選用，舊 mapId 與短代碼維持原設定。直接輸入只儲存在文章中。Elementor、Greenshift 可使用以下短代碼。
+
+~~~text
+[wumetax_map id="123"]
+[wumetax_map address="銀山溫泉" height="360" mobile_height="280"]
+[wumetax_map address="宮城県仙台市青葉区中央1丁目1-1" title="仙台東大都會飯店"]
+[wumetax_map lat="38.2602" lng="140.8823" height="400" show_directions="1"]
+~~~
+
+AI 連接器可依現有正文或區塊審核流程提交下列標記，無須建立地圖文章或提交 iframe。
+
+~~~html
+<!-- wp:wumetax/map {"sourceMode":"direct","address":"銀山溫泉","height":360,"showDirections":true} /-->
+~~~
+
 ## v4.5.2
 
 WC 優化工具新增手動發票管理，可在訂單後台登錄、查詢、快速編輯與查看異動紀錄。支援傳統訂單、HPOS 及相容性同步，並可選擇整合報表、會員中心與顧客通知信。手動管理預設關閉，原有結帳發票資料會保留。

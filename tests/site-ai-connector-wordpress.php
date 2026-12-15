@@ -248,6 +248,18 @@ try {
     $restored = $apply( $restore['operation_id'], [ 'content.title', 'faqs' ] );
     sac_fixture_assert( ! is_wp_error( $restored ) && $restored['approval_status'] === 'applied' && get_post( $post )->post_title !== "$tag batched", 'Rollback uses a separately approved set' );
 
+    $map = '<!-- wp:wumetax/map {"sourceMode":"direct","address":"銀山溫泉","height":360,"showDirections":true} /-->';
+    $original = get_post( $post )->post_content;
+    $batch = sac_fixture_request( $path, 'POST', $access, [
+        'idempotency_key' => sac_oauth_random(), 'block_version' => hash( 'sha256', $original ),
+        'block_edits' => [ [ 'operation' => 'append', 'markup' => $map ] ],
+    ] );
+    sac_fixture_assert( get_post( $post )->post_content === $original, 'Map waits for review' );
+    $approved = $apply( $batch['operation_id'], [ 'content.content' ] );
+    $saved = get_post( $post )->post_content;
+    sac_fixture_assert( ! is_wp_error( $approved ) && str_contains( $saved, $map )
+        && in_array( 'wumetax/map', array_column( parse_blocks( $saved ), 'blockName' ), true ), 'Approved map survives block parse' );
+
     $params = [ 'idempotency_key' => sac_oauth_random(), 'content' => [ 'title' => 'Expired' ] ];
     $expired = sac_fixture_request( $path, 'POST', $access, $params )['operation_id'];
     $row = sac_oauth_row( 'changes', $expired, true );
