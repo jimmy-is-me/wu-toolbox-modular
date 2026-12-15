@@ -24,7 +24,7 @@ function wutm_modules(): array {
         'admin-menu-editor' => ['name' => '後台選單編輯器', 'description' => '由指定主帳號管理所有管理員共用的後台選單順序、顯示名稱及可見性。', 'group' => '後台介面', 'icon' => '↕️', 'settings_page' => 'wu-admin-menu-editor'],
         'postbox-manager'=>['name'=>'Postbox 管理器','description'=>'偵測編輯頁設定區塊，使用 CSS 隱藏、設定收合或展開，並重設使用者收合偏好。','group'=>'後台介面','icon'=>'框','settings_page'=>'wu-postbox-manager'],
         'content-overview' => ['name' => '內容總覽', 'description' => '集中瀏覽頁面父子階層與文章分類，並搜尋、篩選及排序商品；商品欄位可依個人帳號設定，支援快速查看與編輯。', 'group' => '內容總覽', 'icon' => '🗂️', 'settings_page' => 'wco-content-overview'],
-        'google-maps' => ['name' => 'Google 地圖', 'description' => '管理多筆 Google Maps 地點，以短代碼或區塊加入頁面；支援完整寬高、對齊、色彩效果、資訊卡與導航，不需 API 金鑰。', 'group' => '內容管理', 'icon' => '📍', 'settings_page' => 'edit.php?post_type=wumetax_map', 'settings_url' => 'edit.php?post_type=wumetax_map'],
+        'google-maps' => ['name' => 'Google 地圖', 'description' => '直接在區塊或短代碼輸入地址、景點或座標，也可選用已建立的地圖；支援完整寬高、對齊、色彩效果、資訊卡與導航，不需 API 金鑰。', 'group' => '內容管理', 'icon' => '📍', 'settings_page' => 'edit.php?post_type=wumetax_map', 'settings_url' => 'edit.php?post_type=wumetax_map'],
         'audit-logger' => ['name' => '操作日誌', 'description' => '記錄使用者登入、文章、設定及其他重要後台活動，方便追查操作紀錄。', 'group' => '安全性', 'icon' => '📋'],
         'visitor-tracking' => ['name' => '瀏覽追蹤數據', 'description' => '以非同步方式統計訪客與會員瀏覽、目前在線、熱門頁排行及 CSV 匯出，並提供保留期限與資料量安全上限。', 'group' => '監控追蹤', 'icon' => '📈', 'settings_page' => 'wu-visitor-tracker'],
         'advanced-tracking-manager' => ['name' => '進階追蹤管理', 'description' => '管理 GA4、GTM、Google Ads、Meta Pixel 與診斷。', 'group' => '監控追蹤', 'icon' => '🎯'],

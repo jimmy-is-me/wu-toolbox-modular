@@ -213,6 +213,23 @@ check($meta_reads===1&&!$scripts&&!$styles,'Map uses one metadata read and no fr
 check(str_contains($html,'iframe')&&str_contains($html,'600px')&&str_contains($html,'wumetax-map__info')&&str_contains($html,'allowfullscreen'),'Shortcode overrides, info card and fullscreen preserved');
 $second=wutm_google_map_block_render(['mapId'=>7]);
 check(!str_contains($second,'<style>')&&str_contains($second,'iframe'),'Multiple maps emit shared CSS once');
+$reads = $meta_reads;
+foreach (['銀山溫泉','宮城県仙台市青葉区中央1丁目1-1','Central Park, New York','台北市信義區'] as $location) {
+    $direct = wutm_google_map_shortcode(['address'=>$location,'height'=>'360']);
+    check(str_contains($direct, rawurlencode($location)) && str_contains($direct,'--wm-height:360px')
+        && !str_contains($direct,'<style>') && $direct === wutm_google_map_block_render(['address'=>$location]),'Shared direct rendering');
+}
+check($reads === $meta_reads,'Direct maps do not read map data');
+check(str_contains(wutm_google_map_shortcode(['lat'=>'38.2602','lng'=>'140.8823']), '38.2602%2C140.8823'),'Coordinates');
+check(str_contains(wutm_google_map_direct(['address'=>'https://www.google.com/maps/place/New+York']), 'New%20York'),'Place URL');
+check(str_contains(wutm_google_map_direct(['embedUrl'=>'https://www.google.com/maps/embed?pb=!1m18']), 'embed?pb='),'Embed URL');
+foreach (['javascript:alert(1)','data:text/html,test','https://www.google.com.evil.org/maps','https://google.com/url','https://other.test/maps','<iframe src="https://google.com/maps"></iframe>','91,180','0,-181',''] as $bad) {
+    check(wutm_google_map_direct(['address'=>$bad]) === '', 'Reject invalid location');
+}
+check(!wutm_google_map_direct(['latitude'=>1]) && !wutm_google_map_direct(['latitude'=>0,'longitude'=>200]),'Reject invalid coordinates');
+$plain = wutm_google_map_block_render(['sourceMode'=>'direct','mapId'=>7,'address'=>'Osaka','showInfo'=>false,'showDirections'=>false,'lazyLoad'=>false]);
+check(str_contains($plain,'Osaka') && !str_contains($plain,'__info') && str_contains($plain,'eager'),'Explicit direct mode and flags');
+
 $capable=false;$map_status='draft';check(wutm_google_map_render(7)==='','Unpublished map data not exposed publicly');
 $capable=true;check(str_contains(wutm_google_map_render(7),'iframe'),'Editors may preview draft maps');
 check(wutm_google_map_render(0)===''&&wutm_google_map_render(8)==='','Invalid map IDs rejected');
