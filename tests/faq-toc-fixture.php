@@ -22,7 +22,12 @@ function get_post( $id ) { return (object) [ 'ID' => $id, 'post_type' => 'post' 
 function is_post_publicly_viewable( $post ) { return true; }
 function sac_content_types() { return [ 'post' => true ]; }
 function sac_content_extensions( $type ) { return [ 'faq' => true ]; }
-function get_post_meta( ...$args ) { return $GLOBALS['faqs']; }
+function get_post_meta( ...$args ) {
+    if (($args[1] ?? '') === '_wu_views_real') return 8500;
+    if (($args[1] ?? '') === '_wu_views_offset') return 40;
+    return $GLOBALS['faqs'];
+}
+function is_feed() { return false; }
 function get_queried_object_id() { return 7; }
 function get_the_ID() { return 7; }
 function in_the_loop() { return $GLOBALS['loop']; }
@@ -78,6 +83,15 @@ if ( ( $argv[1] ?? 'policy' ) === 'policy' ) {
     $options['wu_toc_enable'] = 1; wu_post_opts( true );
     check( wu_generate_toc( '<h2>One</h2>' ) === '<h2>One</h2>', 'Minimum heading behavior retained.' );
     echo "FAQ and TOC component policies passed.\n"; exit;
+}
+if (($argv[1] ?? '') === 'views') {
+    $options['wu_views_auto_display'] = 1;
+    wu_post_opts(true);
+    $display = $hooks['the_content'][1];
+    echo '<!doctype html><meta charset="utf-8"><style>body{font-size:20px}</style><div style="height:200vh"></div>';
+    echo $display('');
+    if (in_array('wu-post-views',$assets,true)) echo '<script src="/assets/js/post-views.js"></script>';
+    exit;
 }
 if (in_array($argv[1] ?? '', ['island','both'],true)) {
     $options['wu_toc_island'] = ['mode'=>$argv[1], 'theme'=>'system'];

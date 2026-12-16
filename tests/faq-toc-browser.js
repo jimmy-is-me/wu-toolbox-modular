@@ -12,7 +12,7 @@ const html = execFileSync(process.env.PHP_BINARY || 'php', ['tests/faq-toc-fixtu
             return res.end(fs.readFileSync(path.join(root, req.url)));
         }
         res.setHeader('Content-Type','text/html; charset=utf-8');
-        if (['/island','/both'].includes(req.url)) return res.end(execFileSync(process.env.PHP_BINARY || 'php', ['tests/faq-toc-fixture.php',req.url.slice(1)],{cwd:root}));
+        if (['/island','/both','/views'].includes(req.url)) return res.end(execFileSync(process.env.PHP_BINARY || 'php', ['tests/faq-toc-fixture.php',req.url.slice(1)],{cwd:root}));
         res.end(html);
     });
     await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -109,6 +109,35 @@ const html = execFileSync(process.env.PHP_BINARY || 'php', ['tests/faq-toc-fixtu
             assert.equal(await trigger.getAttribute('aria-expanded'),'false');
             assert.equal(await page.evaluate(()=>location.hash),'#existing');
             assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+            await page.close();
+        }
+        for (const mode of ['animate','reduce','nojs']) {
+            const page = await browser.newPage({javaScriptEnabled:mode!=='nojs', reducedMotion:mode==='reduce'?'reduce':'no-preference'});
+            page.on('pageerror', e=>errors.push(e.message));
+            await page.goto(origin+'/views');
+            const count=page.locator('[data-wu-count]');
+            assert.equal(await count.textContent(),'8540');
+            assert.equal(await count.evaluate(el=>getComputedStyle(el).fontSize),'18px');
+            assert.equal(await page.locator('.wu-views svg').count(),1);
+            await page.evaluate(()=>{
+                window.changes=[];
+                const el=document.querySelector('[data-wu-count]');
+                new MutationObserver(()=>window.changes.push(Number(el.textContent))).observe(el,{childList:true});
+            });
+            await page.waitForTimeout(100);
+            assert.deepEqual(await page.evaluate(()=>window.changes),[]);
+            await count.scrollIntoViewIfNeeded();
+            if (mode==='animate') {
+                await page.waitForFunction(()=>window.changes.some(n=>n>0 && n<8540),null,{timeout:4000});
+                await page.waitForFunction(()=>window.changes.at(-1)===8540,null,{timeout:4000});
+                assert.ok(await page.evaluate(()=>window.changes.every((n,i,a)=>!i||n>=a[i-1])));
+                await page.evaluate(()=>{window.changes=[];scrollTo(0,0);});
+                await page.waitForTimeout(100);
+                await count.scrollIntoViewIfNeeded();
+            }
+            await page.waitForTimeout(150);
+            assert.deepEqual(await page.evaluate(()=>window.changes),[]);
+            assert.equal(await count.textContent(),'8540');
             await page.close();
         }
         assert.deepEqual(errors,[]);

@@ -140,7 +140,7 @@ if($mode==='overview'||$mode==='no-wc'){
  exit;
 }
 if($mode==='map-admin'){echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';wutm_google_map_settings_callback((object)['ID'=>7]);exit;}
-if($mode==='map'){echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';echo wutm_google_map_shortcode(['id'=>7]);echo wutm_google_map_block_render(['mapId'=>7]);exit;}
+if($mode==='map'){echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';echo wutm_google_map_shortcode(['id'=>7]);echo wutm_google_map_block_render(['mapId'=>7]);echo wutm_google_map_block_render(['sourceMode'=>'direct','address'=>'銀山溫泉','height'=>320,'mobileHeight'=>260]);exit;}
 if($mode==='js'){echo invoke_overview('js');exit;}
 if($mode==='data'){$_POST=['view'=>$argv[2]??'pages'];$result=json_result(['WUTM_Content_Overview','ajax_load']);echo json_encode(['success'=>$result->success,'data'=>$result->data]);exit;}
 
