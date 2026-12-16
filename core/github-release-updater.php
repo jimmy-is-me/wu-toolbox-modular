@@ -58,6 +58,7 @@ final class WUTM_GitHub_Release_Updater {
         $release_notes = !empty($release['body']) ? wp_kses_post(wpautop($release['body'])) : '';
 
 		$changelog = '
+            <h4>4.5.5</h4><ul><li>修正手機地圖受外部縮放樣式影響而留白的問題，沿用既有桌面與手機高度。</li><li>文章前台瀏覽量維持字級，改用 SVG 圖示與進入畫面時播放一次的數字動畫。保留原有計數、短代碼與減少動態效果支援。</li></ul>
             <h4>4.5.4</h4><ul><li>文章目錄新增 Dynamic Island 動態島與雙目錄模式，可追蹤正文閱讀進度與目前章節，支援手機、鍵盤、深淺色及即時預覽。</li><li>保留原有內嵌預設與文章瀏覽量，改善重複錨點和跨階層編號。</li></ul>
             <h4>4.5.3</h4><ul><li>Google 地圖區塊與短代碼可直接輸入地點、地址、座標或 Google Maps 網址。新增手動預覽、手機高度與導航設定，保留既有地圖。</li></ul>
             <h4>4.5.2</h4><ul><li>WC 優化工具新增手動發票管理、訂單快速編輯、期別重複檢查與異動紀錄。</li><li>支援 HPOS 與相容性同步，可選擇整合報表、會員中心和顧客通知信。手動管理預設關閉。</li></ul>

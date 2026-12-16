@@ -87,7 +87,16 @@ add_filter('the_content', function(string $content): string {
     if (!$opts['auto_display']) return $content;
     $mode  = $opts['display_mode'] === 'real' ? 'real' : 'total';
     $views = wu_get_post_views((int) get_the_ID(), $mode);
-    return $content . '<div class="wu-views" style="opacity:.8;font-size:.9em;margin-top:1em;">👁 瀏覽量：' . $views . '</div>';
+    if ($views > 0 && !is_feed()) {
+        wp_enqueue_script('wu-post-views', WUTM_URL.'assets/js/post-views.js', [], WUTM_VERSION, true);
+    }
+    // Announce the actual count once. Only the decorative copy animates.
+    return $content . '<div class="wu-views" style="opacity:.8;font-size:.9em;margin-top:1em;">'
+        . '<svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" style="display:inline-block;vertical-align:-.14em;margin-inline-end:.35em">'
+        . '<path d="M2 12Q6 5 12 5T22 12Q18 19 12 19T2 12Z"/><circle cx="12" cy="12" r="3"/></svg>'
+        . '瀏覽量：<span role="img" aria-label="'.esc_attr((string)$views).'">'
+        . '<span aria-hidden="true" data-wu-count style="display:inline-block;font-weight:600;font-variant-numeric:tabular-nums;min-width:'.strlen((string)$views).'ch">'
+        . esc_html((string)$views).'</span></span></div>';
 });
 
 // 後台文章列表欄位

@@ -58,7 +58,7 @@ async function main() {
         await page.getByRole('tab', { name: '頁面', exact: true }).click();
         assert.equal(await page.locator('[data-view="pages"] .wco-tree-item').count(), 5);
     }
-    for (const width of [1440, 390, 320]) {
+    for (const width of [1440, 768, 390, 320]) {
         await page.setViewportSize({ width, height: 960 });
         await page.goto('https://fixture.test/');
         await page.setContent(fixture('map-admin'));
@@ -67,7 +67,14 @@ async function main() {
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false, 'Map editor fits viewport '+width);
         await page.setContent(fixture('map'));
         await page.addStyleTag({ content: wpCSS });
-        assert.equal(await page.locator('iframe').count(), 2);
+        assert.equal(await page.locator('iframe').count(), 3);
+        await page.addStyleTag({content:'@media(max-width:767px){body .wumetax-map .wumetax-map__viewport iframe{transform:scale(.625)!important;scale:.625;transform-origin:0 0;max-width:62.5%!important;height:auto!important}}'});
+        const sizes = await page.locator('.wumetax-map__viewport').evaluateAll(boxes => boxes.map(box => {
+            const rect = box.getBoundingClientRect(), frame = box.querySelector('iframe').getBoundingClientRect();
+            return [rect.height, ['left','top','width','height'].every(k => Math.abs(rect[k]-frame[k])<1)];
+        }));
+        const managed = width < 768 ? 320 : 500;
+        assert.deepEqual(sizes,[[managed,true],[managed,true],[width<768?260:320,true]],'Map fills each viewport '+width);
         assert.equal(await page.locator('script').count(), 0, 'Maps use no custom front-end JavaScript');
         assert.equal(await page.locator('iframe').first().getAttribute('loading'), 'lazy');
         const height = await page.locator('.wumetax-map').first().evaluate(element => element.getBoundingClientRect().height);

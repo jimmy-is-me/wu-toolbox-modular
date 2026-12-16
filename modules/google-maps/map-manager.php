@@ -2573,8 +2573,15 @@ function wutm_google_map_front_css() {
  * ==========================================
  */
 
-.wumetax-map
-iframe.wumetax-map__iframe {
+.wumetax-map .wumetax-map__viewport iframe.wumetax-map__iframe {
+
+    /* Individual transforms remain active even when transform is reset. */
+    scale: none !important;
+    translate: none !important;
+    rotate: none !important;
+    transform-origin: center !important;
+    zoom: 1 !important;
+    box-sizing: border-box !important;
 
     position:
         absolute !important;
@@ -3501,17 +3508,11 @@ function wutm_google_map_output($data, $title, $overrides, $direct = false) {
 
 >
 
-    <div
-        class="
-            wumetax-map__viewport
-        "
-    >
+    <div class="wumetax-map__viewport">
 
         <iframe
 
-            class="
-                wumetax-map__iframe
-            "
+            class="wumetax-map__iframe"
 
             src="<?php
             echo esc_url(
@@ -3529,9 +3530,7 @@ function wutm_google_map_output($data, $title, $overrides, $direct = false) {
             );
             ?>"
 
-            referrerpolicy="
-                no-referrer-when-downgrade
-            "
+            referrerpolicy="no-referrer-when-downgrade"
 
             title="<?php
             echo esc_attr(
