@@ -58,6 +58,7 @@ final class WUTM_GitHub_Release_Updater {
         $release_notes = !empty($release['body']) ? wp_kses_post(wpautop($release['body'])) : '';
 
 		$changelog = '
+            <h4>4.5.4</h4><ul><li>文章目錄新增 Dynamic Island 動態島與雙目錄模式，可追蹤正文閱讀進度與目前章節，支援手機、鍵盤、深淺色及即時預覽。</li><li>保留原有內嵌預設與文章瀏覽量，改善重複錨點和跨階層編號。</li></ul>
             <h4>4.5.3</h4><ul><li>Google 地圖區塊與短代碼可直接輸入地點、地址、座標或 Google Maps 網址。新增手動預覽、手機高度與導航設定，保留既有地圖。</li></ul>
             <h4>4.5.2</h4><ul><li>WC 優化工具新增手動發票管理、訂單快速編輯、期別重複檢查與異動紀錄。</li><li>支援 HPOS 與相容性同步，可選擇整合報表、會員中心和顧客通知信。手動管理預設關閉。</li></ul>
             <h4>4.5.1</h4><ul><li>符合已核准問答的 WordPress FAQ 使用連接器手風琴風格，MCP 優先使用 FAQ 欄位。</li><li>登入頁更新為簡潔卡片，折價券新增公開顯示選項及免運說明。</li></ul>

@@ -61,10 +61,31 @@ if ( ( $argv[1] ?? 'policy' ) === 'policy' ) {
     check( strpos( $html, 'href="#existing"' ) !== false && substr_count( $html, 'id="existing"' ) === 1, 'Existing anchor preserved.' );
     check( strpos( $html, '1.1.1' ) !== false && substr_count( $html, 'class="wu-toc-children"' ) === 3, 'Hierarchical groups and numbering.' );
     check( strpos( $html, 'data-scroll-offset="100"' ) !== false, 'Existing scroll offset used.' );
+    check(!in_array('wu-toc-island',$assets,true), 'Legacy options load only inline assets');
+    check(wu_generate_toc($html) === $html, 'Filter idempotence');
+    $assets = [];
+    $options['wu_toc_island'] = ['mode'=>'both','levels'=>['2','4','6']];
+    check(wu_generate_toc('<h2>One</h2><h3>Skip</h3>') === '<h2>One</h2><h3>Skip</h3>' && !$assets, 'Threshold after filtering');
+    $special = '<aside><h2>Aside</h2></aside><h2 data-toc-ignore>Ignore</h2><h2 id="a">A &amp; <em>B</em></h2>'
+        .'<div data-toc data-toc-title="&lt;X&gt;" data-toc-depth="4">Example</div><h6 id="a">重複</h6><h4>重複</h4>'
+        .'<h2 id="wu-heading-5">Last</h2><script>"<h2>Script</h2>"</script>';
+    $out = wu_generate_toc($special);
+    check(substr_count($out,'class="wu-toc-link"')===5 && substr_count($out,'id="a"')===1 && str_contains($out,'id="wu-heading-5-2"'), 'Excluded regions, duplicates and future ID collisions');
+    check(str_contains($out,'&lt;X&gt;') && str_contains($out,'A &amp; B') && str_contains($out,'1.1.1') && in_array('wu-toc-island',$assets,true), 'Escaped titles and nesting');
+    $clean = wu_toc_settings(['mode'=>'bad','z'=>-100,'height'=>99999,'accent'=>'red;display:none']);
+    check($clean['mode']==='inline' && $clean['z']===1 && $clean['height']===900 && $clean['accent']==='#5379fa','Settings limits');
     $options['wu_toc_enable'] = 0; wu_post_opts( true ); check( wu_generate_toc( $article ) === $article, 'Disabled TOC leaves content unchanged.' );
     $options['wu_toc_enable'] = 1; wu_post_opts( true );
     check( wu_generate_toc( '<h2>One</h2>' ) === '<h2>One</h2>', 'Minimum heading behavior retained.' );
     echo "FAQ and TOC component policies passed.\n"; exit;
+}
+if (in_array($argv[1] ?? '', ['island','both'],true)) {
+    $options['wu_toc_island'] = ['mode'=>$argv[1], 'theme'=>'system'];
+    echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/css/post-toc.css"><link rel="stylesheet" href="/assets/css/toc-island.css"><style>body{margin:0}h2,h3{min-height:230px;overflow-wrap:anywhere}header,footer{height:1100px}</style><header>Header<input id="typing"><section hidden id="wutm-atm-privacy"></section></header><main>';
+    for ($j=0;$j<100;$j++) $article .= '<h2>第'.($j+1).'章 '.str_repeat('Example',10).'</h2>';
+    echo wu_generate_toc($article);
+    echo '</main><footer>Footer</footer><script src="/assets/js/post-toc.js"></script><script src="/assets/js/toc-island.js"></script>';
+    exit;
 }
 echo '<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/css/sac-faq.css"><link rel="stylesheet" href="/assets/css/post-toc.css"><style>body{margin:0;background:#fafbfc;font:16px/1.7 system-ui;color:#141c2b}main{max-width:880px;margin:auto;padding:24px}main>h2[id],main>h3[id],main>h4[id]{margin-block:180px 20px}@media(max-width:600px){main{padding:12px}}</style><main>';
 echo sac_render_frontend_faq( '' );

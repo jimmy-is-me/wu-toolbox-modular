@@ -11,6 +11,20 @@ WordPress 工具箱的模組化版本。每個功能都是獨立檔案，只有�
 
 WC 優化工具的操作方式請見[手動發票管理](docs/MANUAL-INVOICE.md)。
 
+## v4.5.4
+
+在「文章瀏覽及目錄 → 文章目錄設定」選擇傳統內嵌、Dynamic Island 動態島或同時顯示。原有網站沿用內嵌模式，瀏覽量設定不變。動態島會顯示目前章節與正文進度，點擊可展開，按 Esc 可關閉。關閉指定裝置或停用 JavaScript 時保留內嵌連結。可在設定頁拖動預覽進度和切換章節。
+
+- 可選 H2～H6，並設定最少標題數、編號及固定頁首偏移。目錄會保留既有合法 ID。
+- 在標題加 data-toc-ignore 可排除該區域，data-toc-title 可自訂文字，data-toc-depth 可指定 2～6 階。其他含文字的元素可加 data-toc 主動納入，例如下方段落。
+- 可調整底部位置、尺寸、裝置、顯示時機、動畫、遮罩及配色。若有固定導覽列，可提高底部間距或在主題設定 CSS 變數 --wu-toc-clearance。自訂文字對比不足時，自動改用黑或白。系統要求減少動態效果時會略過動畫。
+
+~~~html
+<h2 id="transport" data-toc-title="交通">如何抵達目的地？</h2>
+<p data-toc data-toc-depth="3">搭乘公車</p>
+<h3 data-toc-ignore>延伸閱讀</h3>
+~~~
+
 ## v4.5.3
 
 「Google 地圖」啟用後，插入「WUMETAX 地圖」即可輸入景點、地址、緯度與經度或完整 Google Maps 網址，按「預覽地圖」核對位置。定位依序採用專用網址、座標、主要輸入欄、地點名稱。名稱搜尋可能有同名結果，請核對後再發佈。支援 Google Maps 的 place、search、q、embed?pb 與 d/embed?mid 等格式，不代查短網址。僅有嵌入碼時可另填目的地供導航。預覽和前台載入地圖時會連線 Google，無須提供 API 金鑰。
