@@ -11,7 +11,9 @@ const html = execFileSync(process.env.PHP_BINARY || 'php', ['tests/faq-toc-fixtu
             res.setHeader('Content-Type', req.url.endsWith('.css') ? 'text/css' : 'text/javascript');
             return res.end(fs.readFileSync(path.join(root, req.url)));
         }
-        res.setHeader('Content-Type','text/html; charset=utf-8'); res.end(html);
+        res.setHeader('Content-Type','text/html; charset=utf-8');
+        if (['/island','/both'].includes(req.url)) return res.end(execFileSync(process.env.PHP_BINARY || 'php', ['tests/faq-toc-fixture.php',req.url.slice(1)],{cwd:root}));
+        res.end(html);
     });
     await new Promise(r => server.listen(0, '127.0.0.1', r));
     const origin = 'http://127.0.0.1:' + server.address().port;
@@ -62,6 +64,48 @@ const html = execFileSync(process.env.PHP_BINARY || 'php', ['tests/faq-toc-fixtu
         assert.equal(await nojs.locator('.sac-faq-item[open]').count(),2,'Native no-script accordion works');
         assert.equal(await nojs.locator('.wu-toc-link').count(),7,'All TOC links readable without JS');
         await nojs.close();
+        for (const mode of ['island','both']) {
+            const page = await browser.newPage({viewport:{width:390,height:760},colorScheme:'dark'});
+            page.on('pageerror', e=>errors.push(e.message));
+            await page.goto(origin+'/'+mode);
+            const host=page.locator('.wu-toc-island'), trigger=host.locator('.wu-is-trigger');
+            await trigger.waitFor();
+            assert.equal(await page.locator('main nav').isVisible(),mode==='both');
+            assert.equal(await host.getAttribute('data-palette'),'dark');
+            assert.equal(await host.locator('.wu-is-percent').textContent(),'0%');
+            assert.equal(await page.evaluate(()=>new Set([...document.querySelectorAll('[id]')].map(e=>e.id)).size===document.querySelectorAll('[id]').length),true);
+            const field=page.locator('#typing');
+            await field.focus();
+            await host.waitFor({state:'hidden'});
+            await field.blur();
+            await host.waitFor();
+            await page.evaluate(()=>document.querySelector('#wutm-atm-privacy').hidden=false);
+            await host.waitFor({state:'hidden'});
+            await page.evaluate(()=>document.querySelector('#wutm-atm-privacy').hidden=true);
+            await trigger.waitFor(); await trigger.focus(); await page.keyboard.press('Enter');
+            await page.waitForFunction(()=>document.querySelector('.wu-is-shape').offsetHeight===400);
+            assert.equal(await page.evaluate(()=>document.activeElement.className),'wu-is-close');
+            await page.keyboard.press('Escape');
+            assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+            assert.equal(await trigger.evaluate(e=>e===document.activeElement),true);
+            await page.emulateMedia({reducedMotion:'reduce',colorScheme:'light'});
+            await page.setViewportSize({width:1280,height:760});
+            await page.evaluate(()=>scrollTo(0,document.querySelector('[data-wu-end]').getBoundingClientRect().top-innerHeight+1));
+            await page.waitForFunction(()=>document.querySelector('.wu-is-percent').textContent==='100%');
+            assert.equal(await host.getAttribute('data-palette'),'light');
+            await page.evaluate(()=>{document.documentElement.style.overflowAnchor='none'; document.querySelector('main h2').style.height='2000px';});
+            await page.waitForFunction(()=>document.querySelector('.wu-is-percent').textContent!=='100%');
+            await page.evaluate(()=>scrollTo(0,document.querySelector('[data-wu-end]').getBoundingClientRect().top+scrollY-innerHeight+1));
+            await page.waitForFunction(()=>document.querySelector('.wu-is-percent').textContent==='100%');
+            await trigger.click();
+            await page.waitForFunction(()=>document.querySelector('.wu-toc-island nav').scrollTop>0);
+            assert.equal(await host.locator('[aria-current]').getAttribute('href'),await page.locator('main [aria-current]').getAttribute('href'));
+            await host.locator('.wu-toc-link').first().click();
+            assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+            assert.equal(await page.evaluate(()=>location.hash),'#existing');
+            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+            await page.close();
+        }
         assert.deepEqual(errors,[]);
         console.log('FAQ/TOC desktop, tablet, mobile, keyboard, schema, reduced-motion and no-script checks passed.');
     } finally { await browser.close(); await new Promise(r => server.close(r)); }
