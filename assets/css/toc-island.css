@@ -61,8 +61,9 @@
 .wu-toc-island .wu-toc-group{border:0}
 .wu-toc-island .wu-toc-row{padding:7px 8px 7px 12px;gap:4px;border-radius:11px;min-height:42px}
 .wu-toc-island .wu-toc-row:has(.wu-toc-toggle[aria-expanded=true]){background:none}
+.wu-toc-island .wu-toc-row:has(.wu-toc-toggle):not(:has([aria-current])):before{opacity:0}
 .wu-toc-island .wu-toc-row:before{opacity:0;background:var(--wi-accent)}
-.wu-toc-island .wu-toc-row:has([aria-current]),.wu-toc-island .wu-toc-row:hover{background:var(--faint)}
+.wu-toc-island .wu-toc-container .wu-toc-row:has([aria-current]),.wu-toc-island .wu-toc-row:hover{background:var(--faint)}
 .wu-toc-island .wu-toc-row:has([aria-current]):before{opacity:1;transform:scaleY(1)}
 .wu-toc-island .wu-toc-container .wu-toc-link{gap:8px;line-height:1.45;font-size:14px;color:var(--text)}
 .wu-toc-island .wu-toc-container .wu-toc-link[aria-current]{font-weight:750}

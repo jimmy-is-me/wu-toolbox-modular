@@ -74,7 +74,7 @@
         (demo || document.body).append(host);
         const links = [...nav.querySelectorAll('.wu-toc-link')];
         let settings, expand, index = -1, open = false, frame = 0, dirty = true;
-        let positions = [], top = 0, bottom = 0, progress = -1;
+        let positions = [], top = 0, bottom = 0, progress = -1, inlineTop = 0, inlineHeight = 0;
         const privacy = document.getElementById('wutm-atm-privacy');
         const preferences = document.getElementById('wutm-atm-privacy-dialog');
         const tails = demo ? [] : [...start.parentElement.querySelectorAll('footer,.related-posts,.ct-related-posts,.related.products,.wp-block-comments,#comments,.wu-views')]
@@ -156,6 +156,9 @@
             }
             const y = window.scrollY, h = window.innerHeight;
             if (dirty) {
+                const inline = toc.getBoundingClientRect();
+                inlineTop = inline.top+y;
+                inlineHeight = inline.height;
                 top = start.getBoundingClientRect().top+y;
                 bottom = end.getBoundingClientRect().top+y;
                 for (const tail of tails) {
@@ -167,8 +170,10 @@
             const offset = Math.min(h-1,Number(toc.dataset.scrollOffset) || 0);
             const reading = y+offset;
             const done = y+h >= bottom-1;
-            const entered = reading >= top-1 || done;
-            const value = !entered ? 0 : done ? 100 : Math.max(0,Math.min(100,(reading-top)*100/Math.max(1,bottom-top-h+offset)));
+            // An expanded inline index can span multiple screens. Count only article text.
+            const consumed = reading-top-Math.min(inlineHeight,Math.max(0,reading-inlineTop));
+            const distance = Math.max(1,bottom-top-inlineHeight-h+offset);
+            const value = done ? 100 : Math.max(0,Math.min(99,consumed*100/distance));
             const typing = (phone.matches || matchMedia('(pointer:coarse)').matches)
                 && (document.activeElement?.isContentEditable || document.activeElement?.matches('input,textarea,select'));
             const consent = (privacy && !privacy.hidden && (!privacy.matches('dialog') || privacy.open)) || preferences?.open;

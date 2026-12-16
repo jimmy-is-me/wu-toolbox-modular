@@ -85,12 +85,17 @@ const html = execFileSync(process.env.PHP_BINARY || 'php', ['tests/faq-toc-fixtu
             await trigger.waitFor(); await trigger.focus(); await page.keyboard.press('Enter');
             await page.waitForFunction(()=>document.querySelector('.wu-is-shape').offsetHeight===400);
             assert.equal(await page.evaluate(()=>document.activeElement.className),'wu-is-close');
+            await page.waitForTimeout(500);
+            assert.equal(await host.locator('.wu-toc-row').evaluateAll(rows=>rows.filter(row=>getComputedStyle(row,'::before').opacity==='1').length),1);
             await page.keyboard.press('Escape');
             assert.equal(await trigger.getAttribute('aria-expanded'),'false');
             assert.equal(await trigger.evaluate(e=>e===document.activeElement),true);
             await page.emulateMedia({reducedMotion:'reduce',colorScheme:'light'});
             await page.setViewportSize({width:1280,height:760});
-            await page.evaluate(()=>scrollTo(0,document.querySelector('[data-wu-end]').getBoundingClientRect().top-innerHeight+1));
+            await page.evaluate(()=>scrollTo(0,document.getElementById('existing').getBoundingClientRect().top+scrollY-90));
+            await page.waitForTimeout(100);
+            assert.ok(parseInt(await host.locator('.wu-is-percent').textContent(),10)<5,'Inline outline excluded from progress');
+            await page.evaluate(()=>scrollTo(0,document.querySelector('[data-wu-end]').getBoundingClientRect().top+scrollY-innerHeight+1));
             await page.waitForFunction(()=>document.querySelector('.wu-is-percent').textContent==='100%');
             assert.equal(await host.getAttribute('data-palette'),'light');
             await page.evaluate(()=>{document.documentElement.style.overflowAnchor='none'; document.querySelector('main h2').style.height='2000px';});
