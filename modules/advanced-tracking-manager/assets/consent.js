@@ -1,9 +1,15 @@
 (() => {
     'use strict';
+    window.wutmAdsConsent = false;
+    function publishAds(next) {
+        const granted = next?.chosen === true && next.marketing === true;
+        window.wutmAdsConsent = granted;
+        window.dispatchEvent(new CustomEvent('wutm:ads-consent', {detail:{granted}}));
+    }
     const config = window.wutmAtmPrivacy;
     const banner = document.getElementById('wutm-atm-privacy');
     const dialog = document.getElementById('wutm-atm-privacy-dialog');
-    if (!config || !banner || !dialog) return;
+    if (!config || !banner || !dialog) return publishAds(null);
 
     const meta = window.wutmAtmPixel;
     const analytics = dialog.querySelector('[name="analytics"]');
@@ -220,6 +226,7 @@
             marketing.checked = next.marketing;
         }
         message('');
+        publishAds(next);
         apply(next);
         trackVisit();
         clearTimeout(expiryTimer);
@@ -233,6 +240,7 @@
         if (busy || stateRequest) return;
         if (pause) {
             state = null;
+            publishAds(null);
             apply(denied);
         }
         try {
@@ -241,6 +249,7 @@
         } catch (_) {
             if (busy) return;
             state = null;
+            publishAds(null);
             apply(denied);
             defaultNotice.hidden = true;
             setBanner(!(modalBanner && dialog.open));
@@ -258,6 +267,7 @@
         buttons.forEach(button => { button.disabled = true; });
         [banner, dialog].forEach(el => el.setAttribute('aria-busy', 'true'));
         message('');
+        if (!next.marketing) window.wutmAdsConsent = false;
         // Local tracking stops immediately. A new grant waits for the server to save it.
         if ((effective.analytics && !next.analytics) || (effective.marketing && !next.marketing)) apply(denied);
         try {
@@ -267,6 +277,7 @@
             if (channel) channel.postMessage('changed');
         } catch (_) {
             state = null;
+            publishAds(null);
             message('偏好尚未儲存。請再試一次。');
         } finally {
             busy = false;

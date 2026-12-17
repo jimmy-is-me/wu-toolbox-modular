@@ -11,6 +11,12 @@ WordPress 工具箱的模組化版本。每個功能都是獨立檔案，只有�
 
 WC 優化工具的操作方式請見[手動發票管理](docs/MANUAL-INVOICE.md)。
 
+## v4.5.6
+
+- 媒體編碼器整合尺寸、WebP、文字與透明 Logo 浮水印、EXIF 隱私、原圖備份、批次處理與紀錄。沿用舊設定，新套印和隱私開關預設關閉。詳見 [媒體工作流程與還原](docs/MEDIA-STUDIO.md)。
+- Paper 可透過 `wutm_paper_status()` 取得 version、licensed、settings_url、license_url。沿用本機有效性與寬限期，無有效結果且通訊異常時為 null，不觸發遠端驗證。
+- 啟用 Advanced Tracking Manager 同意介面後，讀取 `window.wutmAdsConsent === true` 並監聽 window 的 `wutm:ads-consent` 事件（detail.granted）。僅明確行銷同意為真。未載入、未知、僅分析或拒絕均不得投放。沒有新增廣告載入器。
+
 ## v4.5.5
 
 Google 地圖的嵌入框會抵抗外部縮放樣式，讓手機地圖填滿設定的範圍。直接輸入與地圖管理共用這項修正。
