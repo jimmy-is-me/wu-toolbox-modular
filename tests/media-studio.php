@@ -50,7 +50,7 @@ try {
     [, $fields]=wme_profiles(wme_render($jpeg,$s,false,'jpeg'));
     wme_assert(isset($fields[272],$fields[36867]),'Optional camera and date');
     $font=array_key_first(wme_fonts());
-    if ($font) {
+    if ($font!==null) {
         $s['font']=$font;
         $s['text']='測試 {site_name}';
         $s['stroke']=1;
@@ -71,6 +71,26 @@ try {
     try {wme_guard($gif);throw new LogicException('Animation accepted');}
     catch (RuntimeException $error) {wme_assert(true,'Animated GIF skipped');}
     wp_delete_file($gif);
+    $direct=wme_clean(['auto'=>1,'text'=>'測試','size'=>20,'position'=>'mc','opacity'=>100,'color'=>'#ffffff']);
+    update_option(WUTM_MEDIA_OPTION,['profiles'=>['A'=>$direct],'profile'=>'A','webp_enabled'=>false,'resize_enabled'=>false]);
+    ob_start();do_action('pre-upload-ui');$template=ob_get_clean();
+    wme_assert(strpos($template,'wme-skip')!==false && stripos($template,'</script>')===false,'Media template intact');
+    $uploads=wp_upload_dir();
+    $name=wp_unique_filename($uploads['path'],'library.png');
+    $up=['file'=>$uploads['path'].'/'.$name,'url'=>$uploads['url'].'/'.$name,'type'=>'image/png'];
+    file_put_contents($up['file'],$png);
+    $_REQUEST['action']='upload-attachment';
+    $_COOKIE['wutm_skip_stamp']=1;
+    wme_assert(wme_upload($up)===$up,'Opt out');
+    unset($_COOKIE['wutm_skip_stamp']);
+    $library=wme_upload($up);
+    unset($_REQUEST['action']);
+    $aid=wp_insert_attachment(['post_mime_type'=>$library['type'],'post_title'=>'Auto'],$library['file']);
+    wme_assert(!empty(get_post_meta($aid,'_wutm_stamp',true)['marked']),'Media library auto stamp');
+    $decoded=imagecreatefromstring(file_get_contents($library['file']));
+    $visible=false;
+    for ($x=0;$x<160;$x++) for ($y=0;$y<90;$y++) if ((imagecolorat($decoded,$x,$y)>>24)<127) $visible=true;
+    wme_assert($visible,'Visible watermark pixels');
     $settings+=['resize_enabled'=>true,'max_width'=>80,'webp_enabled'=>true,'replace_original'=>true];
     update_option(WUTM_MEDIA_OPTION,$settings);
     $uploads=wp_upload_dir();

@@ -45,8 +45,12 @@ function wme_upload($upload) {
         [$w,$h]=getimagesize($source);
         $resize=$s['resize_enabled'] && (($s['max_width'] && $w>$s['max_width']) || ($s['max_height'] && $h>$s['max_height']));
         $parent=absint($_POST['post_id']??$_POST['post']??0);
-        $mark=$s['auto'] && empty($_REQUEST['wutm_skip_stamp']) && empty($_COOKIE['wutm_skip_stamp']) && $parent && current_user_can('edit_post',$parent)
-            && in_array(get_post_type($parent),['post','page','product','product_variation'],true)
+        // Direct media-library uploads have no parent. Exclude sideloads and customizer assets.
+        $library=!$parent && current_user_can('upload_files') &&
+            (in_array($_REQUEST['action']??'',['upload-attachment','post-attachment'],true)
+             || in_array($GLOBALS['pagenow']??'',['async-upload.php','media-new.php'],true));
+        $mark=$s['auto'] && empty($_REQUEST['wutm_skip_stamp']) && empty($_COOKIE['wutm_skip_stamp']) && ($library || ($parent && current_user_can('edit_post',$parent)
+            && in_array(get_post_type($parent),['post','page','product','product_variation'],true)))
             && empty($_REQUEST['context']) && empty($_REQUEST['customize_changeset_uuid']);
         if ($s['auto'] && !$mark) wme_log(0,'上傳','略過浮水印：未確認用途或選擇略過');
         if (!$convert && !$resize && !$mark && !$s['privacy']) return $upload;

@@ -11,6 +11,10 @@ WordPress 工具箱的模組化版本。每個功能都是獨立檔案，只有�
 
 WC 優化工具的操作方式請見[手動發票管理](docs/MANUAL-INVOICE.md)。
 
+## v4.5.8
+
+修正上傳模板外露，媒體庫直接上傳可自動套印。預覽使用最近可編輯照片及實際套印流程，不回寫附件。內附 [Noto Sans TC](https://github.com/google/fonts/tree/main/ofl/notosanstc) 與 [OFL 授權](modules/media-encoder/fonts/OFL.txt)。品牌素材請先勾選略過，未關聯文章的照片無法依未來商品或文章分類排除。
+
 ## v4.5.7
 
 - [指定商品免運](docs/PRODUCT-FREE-SHIPPING.md) 預設關閉。支援規格例外、集中管理、混合包裹計費與整單免運，保留原物流與選店流程。修正商品限制物流未註冊篩選的問題。
