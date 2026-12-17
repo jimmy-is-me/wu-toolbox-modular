@@ -154,19 +154,32 @@ function wutm_media_admin_ajax(): void {
             $profile=wme_clean(wp_unslash((array)($_POST['wm']??[])))+wutm_media_settings();
             if ($profile['logo'] && !current_user_can('edit_post',$profile['logo'])) throw new RuntimeException('無法使用此素材');
             $profile['text']=strtr($profile['text'],wme_variables(get_current_user_id()));
-            if (!$profile['font'] && $profile['text']!=='') {
-                $logo=$profile['logo']?wp_get_attachment_image_url($profile['logo'],'medium'):'';
-                if ($profile['logo'] && !$logo) throw new RuntimeException('無法讀取 Logo');
-                wp_send_json_success(['preview'=>$profile['text'],'logo'=>$logo]);
+            $photo=0;
+            $recent=get_posts(['post_type'=>'attachment','post_status'=>'inherit','post_mime_type'=>['image/jpeg','image/png','image/webp'],
+                'fields'=>'ids','posts_per_page'=>20,'orderby'=>'ID','order'=>'DESC']);
+            foreach ($recent as $candidate) {
+                if (!current_user_can('edit_post',$candidate) || in_array($candidate,[$profile['logo'],(int)get_theme_mod('custom_logo'),(int)get_option('site_icon')],true)) continue;
+                $path=wutm_media_local_file((string)get_attached_file($candidate));
+                if (!$path) continue;
+                try {
+                    wme_guard($path);
+                    $ref=get_post_meta($candidate,'_wutm_master',true);
+                    $bytes=$ref?wme_original($ref):file_get_contents($path);
+                    if (!$bytes) continue;
+                    $photo=$candidate;
+                    break;
+                } catch (Throwable $ignored) { continue; }
             }
-            $profile['resize_enabled']=false;
-            $im=class_exists('Imagick');
-            $bg=wme_canvas(840,480,$im);
-            if ($im) $bytes=$bg->getImageBlob();
-            else { ob_start(); imagepng($bg); $bytes=ob_get_clean(); }
-            $image=base64_encode(wme_render($bytes,$profile,true,'png'));
+            if (!$photo) {
+                $profile['resize_enabled']=false;
+                $im=class_exists('Imagick');
+                $bg=wme_canvas(840,480,$im);
+                if ($im) $bytes=$bg->getImageBlob();
+                else { ob_start(); imagepng($bg); $bytes=ob_get_clean(); }
+            }
+            $image=base64_encode(wme_render($bytes,$profile,true,'png',true));
         } catch (Throwable $e) { wp_send_json_error(['message'=>wme_reason($e)],400); }
-        wp_send_json_success(['image'=>$image]);
+        wp_send_json_success(['image'=>$image,'photo'=>$photo]);
     }
     if (in_array($operation,['convert','stamp','clean','remove','restore'],true)) {
         $id = isset($_POST['id']) && is_scalar($_POST['id']) ? absint($_POST['id']) : 0;

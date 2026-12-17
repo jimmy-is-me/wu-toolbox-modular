@@ -135,7 +135,7 @@ function wme_stamp($img,int $w,int $h,array $s,bool $im): void {
     }
 }
 
-function wme_render(string $bytes,array $s,bool $mark,string $format): string {
+function wme_render(string $bytes,array $s,bool $mark,string $format,bool $preview=false): string {
     [$w,$h]=getimagesizefromstring($bytes);
     if ($w*$h>24000000 || max($w,$h)>12000 || !in_array($format,['jpeg','png','webp'],true)) throw new RuntimeException('不支援的圖片');
     [$icc,$fields]=wme_profiles($bytes);
@@ -156,6 +156,10 @@ function wme_render(string $bytes,array $s,bool $mark,string $format): string {
         if ($ratio<1) $img=wme_scale($img,$w=max(1,(int)round($w*$ratio)),$h=max(1,(int)round($h*$ratio)),$im);
     }
     if ($mark) wme_stamp($img,$w,$h,$s,$im);
+    if ($preview) {
+        $ratio=min(1,960/max($w,$h));
+        if ($ratio<1) $img=wme_scale($img,max(1,(int)round($w*$ratio)),max(1,(int)round($h*$ratio)),$im);
+    }
     if ($im) {
         $img->setImageFormat($format==='png'?'PNG32':$format);
         $img->setImageCompressionQuality($s['quality']);
@@ -170,7 +174,7 @@ function wme_render(string $bytes,array $s,bool $mark,string $format): string {
         if (!$ok) throw new RuntimeException('圖片編碼失敗');
     }
     unset($img);
-    $out=wme_attach_profiles($out,$icc,wme_exif($fields,$s));
+    if (!$preview) $out=wme_attach_profiles($out,$icc,wme_exif($fields,$s));
     if ((getimagesizefromstring($out)['mime']??'')!=='image/'.$format) throw new RuntimeException('輸出驗證失敗');
     return $out;
 }

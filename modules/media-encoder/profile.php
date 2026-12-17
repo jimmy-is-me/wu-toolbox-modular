@@ -2,7 +2,7 @@
 defined('ABSPATH') || exit;
 
 function wme_fonts(): array {
-    $fonts=[];
+    $fonts=[''=>__DIR__.'/fonts/NotoSansTC.ttf'];
     foreach (glob(WP_CONTENT_DIR.'/wutm-fonts/*') ?: [] as $path) {
         if (preg_match('/\.(ttf|otf)$/iD',$path) && is_file($path) && is_readable($path)) $fonts[basename($path)]=$path;
     }

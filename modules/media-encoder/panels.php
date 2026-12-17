@@ -16,8 +16,8 @@ function wme_panels(array $s): void {
           </select></label>
           <label>另存或更新名稱 <input form="wme-save" name="profile" maxlength="40" required value="<?php echo esc_attr($active); ?>"></label>
         </div>
-        <p>以新名稱儲存即可新增並啟用設定檔。包含 EXIF 和排除規則。僅自動套印能確認父文章的上傳，其餘請手動選取。</p>
-        <p>預覽預設沿用網站或瀏覽器字體。正式文字套印需伺服器字型，支援 wp-content/wutm-fonts/ 內的 TTF 或 OTF。變數可用 {site_name}、{site_domain}、{year}、{author}、{copyright}。多筆排除條件以逗號分隔。</p>
+        <p>以新名稱儲存即可新增並啟用設定檔。包含 EXIF 和排除規則。支援媒體庫直接上傳及文章內上傳。上傳品牌素材前請勾選略過。</p>
+        <p>預覽取最近可用圖片，不會修改原圖。預設使用內建繁中字型，無須下載。變數可用 {site_name}、{site_domain}、{year}、{author}、{copyright}。多筆排除條件以逗號分隔。</p>
         <div class="wme-studio"><div>
       <?php else: ?>
         <h2>EXIF 隱私</h2>
@@ -29,7 +29,7 @@ function wme_panels(array $s): void {
             $choices=$spec[2];
             if ($key==='font') {
                 $fonts=array_keys(wme_fonts());
-                $choices=[''=>'網站字體（即時預覽）']+array_combine($fonts,$fonts);
+                $choices=[''=>'內建 Noto Sans TC']+array_combine($fonts,$fonts);
             } ?>
             <select form="wme-save" name="wm[<?php echo esc_attr($key); ?>]">
             <?php foreach ($choices as $k=>$label): ?><option value="<?php echo esc_attr($k); ?>" <?php echo $value===$k?'selected':''; ?>><?php echo esc_html($label); ?></option><?php endforeach; ?>
@@ -69,11 +69,12 @@ add_action('pre-upload-ui',static function(){
     if (!wme_profile()['auto']) return;
     ?>
     <label><input type="checkbox" name="wutm_skip_stamp" value="1" class="wme-skip" <?php checked(!empty($_COOKIE["wutm_skip_stamp"])); ?>> 此瀏覽器略過浮水印 15 分鐘（取消勾選即恢復）</label>
-    <script>
-    document.addEventListener('change',function(e){
-        if(!e.target.matches('.wme-skip'))return;
-        document.cookie='wutm_skip_stamp='+Number(e.target.checked)+';path=/;SameSite=Lax;max-age='+(e.target.checked?900:0);
-    });
-    </script>
     <?php
+});
+
+// This hook also runs inside WordPress text/html templates. Never nest a script there.
+add_action('admin_enqueue_scripts',static function(){
+    if (wme_profile()['auto'] && current_user_can('upload_files')) {
+        wp_enqueue_script('wme-skip',plugins_url('skip.js',__FILE__),[],WUTM_VERSION,true);
+    }
 });
