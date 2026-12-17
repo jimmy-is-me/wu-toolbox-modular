@@ -16,7 +16,7 @@ const shell=execFileSync(process.env.WUTM_TEST_PHP||'php',[...args,'tests/media-
    {id:98,name:'animation.gif',title:'動態圖片',mime:'image/gif',width:400,height:300,bytes:480000,thumb:'',edit:'#edit-98',convertible:false,saving:null}
   ];let fail=false,hold=false,converted=0,extra=false,pauseRound=false;
   await page.route('https://example.test/wp-admin/admin-ajax.php',async route=>{
-   if(route.request().postData().includes('name="operation"'))return route.fulfill({contentType:'application/json',body:JSON.stringify({success:true,data:{image:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAAA1BMVEUAAACnej3aAAAACklEQVQI12NgAAAAAgAB4iG8MwAAAABJRU5ErkJggg=='}}),headers:{'access-control-allow-origin':'*'}});
+   if(route.request().postData().includes('name="operation"'))return route.fulfill({contentType:'application/json',body:JSON.stringify({success:true,data:{preview:'浮水印測試'}}),headers:{'access-control-allow-origin':'*'}});
    const fields=Object.fromEntries(new URLSearchParams(route.request().postData()));calls.push(fields);
    if(fail)return route.fulfill({status:500,contentType:'text/html',body:'<!doctype html>Server error',headers:{'access-control-allow-origin':'*'}});
    let data;
@@ -61,6 +61,7 @@ const shell=execFileSync(process.env.WUTM_TEST_PHP||'php',[...args,'tests/media-
    await page.locator('[data-tab="stamp"]').click();
    await page.locator('[name="wm[text]"]').fill('浮水印');
    await page.locator('#wme-preview').waitFor();
+   assert(await page.locator('#wme-preview').evaluate(img=>img.src.length>1000 && img.src.startsWith('data:image/png')));
    assert.deepEqual(await page.evaluate(()=>{const fd=new FormData(document.querySelector('#wme-save'));return [fd.get('wm[text]'),fd.get('quality'),fd.get('max_width')];}),['浮水印','88','1920']);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'Stamp RWD '+width);
    await page.locator('[data-tab="settings"]').click();

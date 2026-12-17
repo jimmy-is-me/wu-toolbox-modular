@@ -154,6 +154,11 @@ function wutm_media_admin_ajax(): void {
             $profile=wme_clean(wp_unslash((array)($_POST['wm']??[])))+wutm_media_settings();
             if ($profile['logo'] && !current_user_can('edit_post',$profile['logo'])) throw new RuntimeException('無法使用此素材');
             $profile['text']=strtr($profile['text'],wme_variables(get_current_user_id()));
+            if (!$profile['font'] && $profile['text']!=='') {
+                $logo=$profile['logo']?wp_get_attachment_image_url($profile['logo'],'medium'):'';
+                if ($profile['logo'] && !$logo) throw new RuntimeException('無法讀取 Logo');
+                wp_send_json_success(['preview'=>$profile['text'],'logo'=>$logo]);
+            }
             $profile['resize_enabled']=false;
             $im=class_exists('Imagick');
             $bg=wme_canvas(840,480,$im);

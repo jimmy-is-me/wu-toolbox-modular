@@ -1049,10 +1049,12 @@ class WU_WooCommerce_Optimizer {
 
     public function add_711_free_shipping_notice($label, $method) {
         if (!$method instanceof WC_Shipping_Rate || !$this->is_711_rate($method->get_id())) return $label;
+        if (function_exists('wutm_pfs_threshold') && (float)$method->get_cost()===0.0 && wutm_pfs_cart()[0]) return $label;
         $settings = $this->get_711_instance_settings($method->get_id());
         $threshold = max(0, (float) $settings['free_shipping_threshold']);
         if ($threshold <= 0 || !function_exists('WC') || !WC()->cart) return $label;
         $cart_total = function_exists('wutm_fs_cart_subtotal') ? wutm_fs_cart_subtotal() : max(0, (float) WC()->cart->get_cart_contents_total());
+        if (!function_exists('wutm_fs_cart_subtotal') && function_exists('wutm_pfs_threshold')) $cart_total=wutm_pfs_threshold($cart_total);
         if ($cart_total >= $threshold) {
             $message = '您的訂單已達免運門檻！';
         } else {
@@ -1837,6 +1839,7 @@ if (!class_exists('WC_Seven_Eleven_Pickup')) {
             $free_threshold = $this->free_shipping_threshold;
 
             $cart_total = function_exists('wutm_fs_cart_subtotal') ? wutm_fs_cart_subtotal() : (WC()->cart ? (float) WC()->cart->get_cart_contents_total() : 0);
+            if (!function_exists('wutm_fs_cart_subtotal') && function_exists('wutm_pfs_threshold')) $cart_total=wutm_pfs_threshold($cart_total);
 
             if ($free_threshold > 0 && $cart_total >= $free_threshold) {
                 $cost = 0;

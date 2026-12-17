@@ -26,6 +26,7 @@ function wutm_fs_cart_subtotal(): float {
     if ($new_member_discount <= 0 && function_exists('wutm_nmd_cart_discount_amount')) {
         $new_member_discount = wutm_nmd_cart_discount_amount(WC()->cart);
     }
+    if (function_exists('wutm_pfs_threshold')) $subtotal=wutm_pfs_threshold($subtotal);
     return max(0, $subtotal - $new_member_discount);
 }
 
@@ -82,6 +83,7 @@ add_filter('woocommerce_package_rates', function ($rates, $package) {
 add_filter('woocommerce_cart_shipping_method_full_label', function ($label, $rate) {
     $options = wutm_fs_options();
     if (!$options['enabled']) return $label;
+    if (function_exists('wutm_pfs_threshold') && (float)$rate->get_cost()===0.0 && wutm_pfs_cart()[0]) return $label;
 
     if (wutm_fs_is_payuni($rate->method_id)) {
         $text = wutm_fs_payuni_notice($rate, $options);

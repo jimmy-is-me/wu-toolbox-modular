@@ -11,9 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // 網站若已另外啟用原始外掛，沿用原有類別以避免重複註冊功能。
-if ( class_exists( 'WC_Product_Shipping_Restrict' ) ) {
-	return;
-}
+if ( ! class_exists( 'WC_Product_Shipping_Restrict' ) ) {
 
 class WC_Product_Shipping_Restrict {
 
@@ -639,3 +637,4 @@ class WC_Product_Shipping_Restrict {
 }
 
 WC_Product_Shipping_Restrict::init();
+}

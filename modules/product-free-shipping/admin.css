@@ -1,0 +1,17 @@
+#wutm-pfs .pfs-panel{background:#fff;border:1px solid #dbe3ef;border-radius:0 0 14px 14px;padding:clamp(14px,3vw,28px);color:#14243d}
+#wutm-pfs .nav-tab-wrapper,#wutm-pfs .pfs-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#wutm-pfs .pfs-tools{margin:18px 0}
+#wutm-pfs .nav-tab{margin:0}
+#wutm-pfs #pfs-q{flex:1;min-width:160px}
+#wutm-pfs .pfs-scroll{overflow:auto}
+#wutm-pfs table{min-width:890px}
+#wutm-pfs td{vertical-align:middle;padding-block:14px}
+#wutm-pfs td img{float:left;margin-right:10px;border-radius:7px;object-fit:cover}
+#wutm-pfs td small{display:block;color:#576981}
+#wutm-pfs td:last-child>*{display:block;margin:4px 0;white-space:nowrap}
+#wutm-pfs .pfs-field{display:grid;grid-template-columns:minmax(100px,160px) minmax(0,600px);gap:10px;align-items:center;margin:16px 0}
+#wutm-pfs .pfs-field input{min-width:0}
+#wutm-pfs #pfs-preview{display:inline-block;font-size:13px;line-height:1.5;padding:3px 9px;font-weight:600}
+#wutm-pfs form>label{font-weight:600}
+#wutm-pfs form>p:not(.submit){margin:6px 0 20px;color:#556781}
+@media(max-width:600px){#wutm-pfs .pfs-field{grid-template-columns:1fr}}

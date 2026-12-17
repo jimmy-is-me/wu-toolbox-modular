@@ -25,7 +25,9 @@ function wutm_fs_payuni_notice($rate, array $options): string {
     if (!in_array($condition, ['min_amount', 'coupon', 'either', 'both'], true)) return '';
 
     $threshold = (float) $method->get_option('free_shipping_min_amount', 0);
-    $remaining = max(0, $threshold - $method->free_shipping_subtotal());
+    $amount=$method->free_shipping_subtotal();
+    if (function_exists('wutm_pfs_threshold')) $amount=wutm_pfs_threshold($amount,'payuni');
+    $remaining = max(0, $threshold - $amount);
     $has_coupon = $condition !== 'min_amount' && $method->free_shipping_coupon_applied();
     $met_amount = $remaining <= 0;
     $qualified = [
