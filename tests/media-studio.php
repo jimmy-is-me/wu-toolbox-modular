@@ -40,7 +40,7 @@ try {
         wme_assert($fields===[315=>'Author',33432=>'Owner'],$format.' EXIF whitelist');
         if ($format!=='jpeg') {
             $decoded=imagecreatefromstring(wme_render($png,$s,false,$format));
-            wme_assert((imagecolorat($decoded,0,0)>>24)===127,$format.' transparent pixel');
+            wme_assert(imagecolorsforindex($decoded,imagecolorat($decoded,0,0))['alpha']===127,$format.' transparent pixel');
         }
     }
     $oriented=wme_attach_profiles($bare,'',"II*\0".pack('VvvvVVV',8,1,274,3,1,6,0));

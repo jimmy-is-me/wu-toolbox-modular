@@ -134,7 +134,7 @@ if (getenv('WUTM_TEST_IMAGICK')) {
         check(getimagesizefromstring($blob)['mime']==='image/'.$format,'Imagick composite '.$format);
         if ($format!=='jpeg') {
             $result=imagecreatefromstring($blob);
-            check((imagecolorat($result,0,0)>>24)>0,'Imagick transparency');
+            check(imagecolorsforindex($result,imagecolorat($result,0,0))['alpha']===127,'Imagick transparency '.$format);
         }
     }
     echo "Imagick transparency, logo tiling, rotation and three formats passed.\n";

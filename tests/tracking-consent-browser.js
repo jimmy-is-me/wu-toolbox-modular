@@ -273,6 +273,7 @@ async function browserVisitor(browser, layout = 'inline', optOut = false, width 
                 assert.equal(await launcher.evaluate(el => getComputedStyle(el).position), 'fixed');
                 assert((await launcher.boundingBox()).width < 140);
                 await page.waitForFunction(() => [...document.scripts].some(script => script.src.includes('fbevents.js')));
+                assert.equal(await page.evaluate(()=>window.wutmAdsConsent),false,'Policy defaults are not explicit consent');
                 assert(!visitor.api.includes('save'), 'Defaults do not write consent.');
                 await launcher.click();
                 const prefs = page.locator('#wutm-atm-privacy-dialog');

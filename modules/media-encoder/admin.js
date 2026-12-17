@@ -146,11 +146,11 @@
    const data=await request({operation,id:String(id)});
    if(scanState&&scanState.complete){const previous=rows.find(r=>r.id===id);if(previous){countRow(scanState.totals,previous,-1);countRow(scanState.totals,data.row);}}
    rows=rows.map(r=>r.id===id?data.row:r);queue.shift();done++;
-   $('#wme-progress').value=Math.round(done/(done+queue.length)*100);
+   $('#wme-progress').value=Math.round((done+failed)/(done+failed+queue.length)*100);
    if(operation==='convert'){const item=el('div',undefined,'wme-activity');item.append(el('strong',data.record.name+' → WEBP'),el('p',bytes(data.record.before)+' → '+bytes(data.record.after)+' · '+data.record.at));
    const recent=$('#wme-recent');recent.querySelector('.wme-empty')?.remove();recent.prepend(item);while(recent.children.length>12)recent.lastElementChild.remove();}draw();
    await new Promise(resolve=>setTimeout(resolve,250));await step();
-  }catch(e){if(operation!=='convert'){failed++;queue.shift();message(e.message,true);await step();return;}job=false;queue=[];$('#wme-job').hidden=true;draw();message(e.message+' 已完成的圖片不會重複轉換，未完成的原圖保留。',true);}
+  }catch(e){if(operation!=='convert'){failed++;queue.shift();$('#wme-progress').value=Math.round((done+failed)/(done+failed+queue.length)*100);message(e.message,true);await step();return;}job=false;queue=[];$('#wme-job').hidden=true;draw();message(e.message+' 已完成的圖片不會重複轉換，未完成的原圖保留。',true);}
  }
  function start(ids,action="convert"){
   if(job||loading||(scanState&&!scanState.complete)||(action==="convert"&&!supported)||!ids.length)return;

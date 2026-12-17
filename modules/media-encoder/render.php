@@ -157,7 +157,7 @@ function wme_render(string $bytes,array $s,bool $mark,string $format): string {
     }
     if ($mark) wme_stamp($img,$w,$h,$s,$im);
     if ($im) {
-        $img->setImageFormat($format);
+        $img->setImageFormat($format==='png'?'PNG32':$format);
         $img->setImageCompressionQuality($s['quality']);
         $out=$img->getImageBlob();
     } else {

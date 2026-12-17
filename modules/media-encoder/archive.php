@@ -32,6 +32,7 @@ function wme_original(array $ref): string {
 
 function wme_backup(string $path): array {
     wme_guard($path);
+    if (!function_exists('openssl_encrypt') || !function_exists('openssl_decrypt')) throw new RuntimeException('需要 OpenSSL');
     $ref = ['token'=>bin2hex(random_bytes(24)), 'sha'=>hash_file('sha256',$path), 'name'=>basename($path)];
     $target = wme_archive_path($ref['token']);
     $iv = random_bytes(12);
