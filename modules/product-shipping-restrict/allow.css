@@ -1,0 +1,10 @@
+#wcpsr-list .rail{overflow:auto;margin:16px 0;border:1px solid #dce4f2;border-radius:12px}
+#wcpsr-list table{min-width:660px;border:none;box-shadow:none}
+#wcpsr-list :is(th,td){vertical-align:middle;padding:12px}
+#wcpsr-list small{display:block;color:#59667b}
+#wcpsr-list img{float:left;margin-right:10px;object-fit:cover;border-radius:6px}
+#wcpsr-list :is(form,section){background:white;padding:20px;border:1px solid #dce4f2;border-radius:14px;margin:16px 0;scroll-margin-top:64px}
+#wcpsr-list label{display:inline-block;margin:10px}
+#wcpsr-list summary{cursor:pointer;font-weight:600}
+#wcpsr-list :is(select,button,input[type=search]){margin:4px}
+#wcpsr-list .button-link{display:block}

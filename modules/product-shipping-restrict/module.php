@@ -166,7 +166,7 @@ class WC_Product_Shipping_Restrict {
 		wp_nonce_field( 'wcpsr_save_meta_box', 'wcpsr_nonce' );
 
 		echo '<p style="font-size:12px; color:#555; margin:0 0 12px; line-height:1.6;">';
-		echo '勾選後，結帳時<strong>只顯示已勾選的方式</strong>。<br>全部不勾選 = 不限制。</p>';
+		echo '<strong>一般物流限制</strong>（特殊物流也須通過此限制）<br>勾選後，結帳時<strong>只顯示已勾選的方式</strong>。<br>全部不勾選 = 不限制。</p>';
 
 		if ( empty( $shipping_methods ) ) {
 			echo '<p style="color:#b32d2e; font-size:12px;">目前沒有已啟用物流。</p>';
@@ -199,6 +199,7 @@ class WC_Product_Shipping_Restrict {
 			);
 		}
 		echo '</div>';
+        wcpsr_fields($post->ID,'main');
 	}
 
 	public static function save_meta_box_data( $post_id ) {
@@ -281,11 +282,14 @@ class WC_Product_Shipping_Restrict {
 
 		$all_methods = self::get_enabled_shipping_methods();
 		$labels      = [];
-		foreach ( $restriction as $rate_id ) {
+		$rules=wcpsr_rules();
+        foreach ( $restriction as $rate_id ) {
+            if (isset($rules[$rate_id]) && !wcpsr_sources($product->get_id(),$product->get_parent_id(),$rate_id,$rules[$rate_id])) continue;
 			$labels[] = isset( $all_methods[ $rate_id ] ) ? $all_methods[ $rate_id ]['label'] : $rate_id;
 		}
 
-		echo '<div class="wcpsr-product-shipping-notice" style="margin:12px 0; padding:10px 14px; background:#eef4fb; border:1px solid #a8c4e0; border-radius:4px; font-size:13px; color:#1d2327;">';
+		if (!$labels) return;
+        echo '<div class="wcpsr-product-shipping-notice" style="margin:12px 0; padding:10px 14px; background:#eef4fb; border:1px solid #a8c4e0; border-radius:4px; font-size:13px; color:#1d2327;">';
 		echo '<strong>此商品僅支援以下配送方式：</strong> ' . esc_html( implode( '、', $labels ) );
 		echo '</div>';
 	}
@@ -328,7 +332,8 @@ class WC_Product_Shipping_Restrict {
 		$has_restriction = false;
 
 		foreach ( $cart_items as $item ) {
-			$restriction = self::get_item_restriction( $item );
+			if (isset($item['data']) && $item['data'] instanceof WC_Product && !$item['data']->needs_shipping()) continue;
+            $restriction = self::get_item_restriction( $item );
 
 			if ( $restriction === null ) {
 				continue;
@@ -364,7 +369,7 @@ class WC_Product_Shipping_Restrict {
 		$original_count  = count( $rates );
 
 		foreach ( $rates as $rate_id => $rate ) {
-			if ( ! in_array( $rate_id, $allowed_methods, true ) ) {
+			if ( ! in_array( $rate_id, $allowed_methods, true ) && ! in_array( wcpsr_rate_key($rate,$rate_id), $allowed_methods, true ) ) {
 				unset( $rates[ $rate_id ] );
 			}
 		}
@@ -442,12 +447,19 @@ class WC_Product_Shipping_Restrict {
 		}
 
 		$current_tab  = isset( $_GET['tab'] ) ? sanitize_text_field( wp_unslash( $_GET['tab'] ) ) : 'all';
-		$allowed_tabs = [ 'all', 'restricted', 'unrestricted', 'settings' ];
+		$allowed_tabs = [ 'all', 'restricted', 'unrestricted', 'settings', 'allow' ];
 		if ( ! in_array( $current_tab, $allowed_tabs, true ) ) {
 			$current_tab = 'all';
 		}
 
-		if ( $current_tab === 'settings' ) {
+		if ( $current_tab === 'allow' ) {
+            echo '<div class="wrap"><h1>商品限制物流</h1>';
+            self::render_nav_tabs('allow');
+            wcpsr_page();
+            echo '</div>';
+            return;
+        }
+        if ( $current_tab === 'settings' ) {
 			self::render_settings_tab();
 			return;
 		}
@@ -495,7 +507,8 @@ class WC_Product_Shipping_Restrict {
 			'all'          => '全部商品',
 			'restricted'   => '已設定限制',
 			'unrestricted' => '未設定限制',
-			'settings'     => '訊息設定',
+			'allow'        => '物流白名單',
+            'settings'     => '訊息設定',
 		];
 		echo '<h2 class="nav-tab-wrapper" style="margin-bottom: 15px;">';
 		foreach ( $tabs as $tab_key => $tab_label ) {
@@ -636,5 +649,6 @@ class WC_Product_Shipping_Restrict {
 	}
 }
 
+require_once __DIR__.'/allow.php';
 WC_Product_Shipping_Restrict::init();
 }
