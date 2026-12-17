@@ -17,6 +17,40 @@
   dim.insertBefore(group,dim.lastElementChild);
  }
  let previewTimer,revision=0,operation='convert',hold=false,failed=0;
+ async function sitePreview(data,result){
+  const value=key=>Math.max(-180,Math.min(500,Number(data.get('wm['+key+']'))||0));
+  const canvas=document.createElement('canvas');
+  canvas.width=840;canvas.height=480;
+  const ctx=canvas.getContext('2d'),scale=value('scale') ? .7 : 1;
+  const logo=new Image();
+  if(result.logo){
+   logo.crossOrigin='anonymous';logo.src=result.logo;
+   await logo.decode();
+  }
+  const size=Math.min(480,Math.max(8,value('size')*scale));
+  ctx.font=size+'px '+getComputedStyle(root).fontFamily;
+  ctx.textBaseline='middle';ctx.fillStyle=data.get('wm[color]');
+  const lw=result.logo?Math.min(840,Math.max(1,value('width')*scale)):0,lh=lw?lw*logo.height/logo.width:0;
+  const w=ctx.measureText(result.preview).width+(lw?lw+12:0)+16,h=Math.max(size,lh)+16;
+  const angle=-value('angle')*Math.PI/180,c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle));
+  const factor=Math.min(1,840/(w*c+h*s),480/(h*c+w*s));
+  const a=(w*c+h*s)*factor,b=(h*c+w*s)*factor;
+  const pos=data.get('wm[position]'),gap=Math.max(0,value('margin'))*scale,tile=value('tile');
+  const x=pos==='xy'?(840-a)*value('x')/100:({l:gap,c:(840-a)/2,r:840-a-gap})[pos[1]];
+  const y=pos==='xy'?(480-b)*value('y')/100:({t:gap,m:(480-b)/2,b:480-b-gap})[pos[0]];
+  ctx.globalAlpha=value('opacity')/100;
+  for(let j=tile?0:Math.max(0,Math.min(480-b,y));j<480;j+=tile?b+gap:480){
+   for(let i=tile?0:Math.max(0,Math.min(840-a,x));i<840;i+=tile?a+gap:840){
+    ctx.save();ctx.translate(i+a/2,j+b/2);ctx.rotate(angle);ctx.scale(factor,factor);
+    if(lw)ctx.drawImage(logo,-w/2+8,-lh/2,lw,lh);
+    if(value('shadow')){ctx.shadowColor='#303030';ctx.shadowOffsetX=2;ctx.shadowOffsetY=3;}
+    const left=-w/2+8+(lw?lw+12:0);
+    if(value('stroke')){ctx.lineWidth=value('stroke')*2;ctx.strokeText(result.preview,left,0);}
+    ctx.fillText(result.preview,left,0);ctx.restore();
+   }
+  }
+  return canvas.toDataURL();
+ }
  function preview(){
   const current=++revision;
   clearTimeout(previewTimer);
@@ -28,7 +62,9 @@
     const result=await response.json();
     if(current!==revision)return;
     if(!result.success)throw new Error(result.data?.message||'無法預覽');
-    img.src='data:image/png;base64,'+result.data.image;img.hidden=false;hint.textContent='依 840 × 480 示意圖預覽';
+    const url=result.data.preview ? await sitePreview(data,result.data) : 'data:image/png;base64,'+result.data.image;
+    if(current!==revision)return;
+    img.src=url;img.hidden=false;hint.textContent=result.data.preview?'網站字體預覽 · 正式套印使用伺服器字型':'依 840 × 480 示意圖預覽';
    }catch(e){if(current===revision){img.hidden=true;hint.textContent=e.message;}}
   },400);
  }

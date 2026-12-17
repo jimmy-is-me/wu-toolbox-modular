@@ -17,7 +17,7 @@ function wme_panels(array $s): void {
           <label>另存或更新名稱 <input form="wme-save" name="profile" maxlength="40" required value="<?php echo esc_attr($active); ?>"></label>
         </div>
         <p>以新名稱儲存即可新增並啟用設定檔。包含 EXIF 和排除規則。僅自動套印能確認父文章的上傳，其餘請手動選取。</p>
-        <p>安裝 jf open 粉圓或其他已授權 TTF / OTF 至 wp-content/wutm-fonts/。變數可用 {site_name}、{site_domain}、{year}、{author}、{copyright}。多筆排除條件以逗號分隔。</p>
+        <p>預覽預設沿用網站或瀏覽器字體。正式文字套印需伺服器字型，支援 wp-content/wutm-fonts/ 內的 TTF 或 OTF。變數可用 {site_name}、{site_domain}、{year}、{author}、{copyright}。多筆排除條件以逗號分隔。</p>
         <div class="wme-studio"><div>
       <?php else: ?>
         <h2>EXIF 隱私</h2>
@@ -29,7 +29,7 @@ function wme_panels(array $s): void {
             $choices=$spec[2];
             if ($key==='font') {
                 $fonts=array_keys(wme_fonts());
-                $choices=[''=>'請選擇字型']+array_combine($fonts,$fonts);
+                $choices=[''=>'網站字體（即時預覽）']+array_combine($fonts,$fonts);
             } ?>
             <select form="wme-save" name="wm[<?php echo esc_attr($key); ?>]">
             <?php foreach ($choices as $k=>$label): ?><option value="<?php echo esc_attr($k); ?>" <?php echo $value===$k?'selected':''; ?>><?php echo esc_html($label); ?></option><?php endforeach; ?>
