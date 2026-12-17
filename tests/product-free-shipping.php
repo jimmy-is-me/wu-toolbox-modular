@@ -109,6 +109,7 @@ try {
     pfs_check(wutm_pfs_state(wc_get_product($parent->get_id()))==='partial','partial badge');
     wutm_pfs_set($v,'yes');
     pfs_check(wutm_is_free_shipping_product($v),'force variation');
+    require WUTM_PATH.'tests/whitelist.php';
     echo "Product shipping passed\n";
 } finally {
     $cart->empty_cart();

@@ -58,6 +58,7 @@ final class WUTM_GitHub_Release_Updater {
         $release_notes = !empty($release['body']) ? wp_kses_post(wpautop($release['body'])) : '';
 
 		$changelog = '
+            <h4>4.5.9</h4><ul><li>商品限制物流新增物流白名單、專屬配送、商品與分類授權及分包判斷。</li></ul>
             <h4>4.5.8</h4><ul><li>修正媒體上傳模板外露，支援媒體庫直接上傳套印、內建繁中字型及最新照片預覽。</li></ul>
             <h4>4.5.7</h4><ul><li>新增指定商品免運，支援商品規格、集中管理與混合購物車運費計算。修正商品限制物流篩選。</li><li>浮水印即時預覽使用頁面字體。</li></ul>
             <h4>4.5.6</h4><ul><li>媒體編碼器新增文字與 Logo 浮水印設定檔、即時預覽、EXIF 清理、加密原圖備份、手動批次與處理紀錄。既有媒體不會自動重跑。</li><li>提供 Paper 本機授權狀態與明確廣告同意事件，不載入廣告展示程式。</li></ul>
