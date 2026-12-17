@@ -1,5 +1,18 @@
 <?php
 if(PHP_SAPI!=='cli')exit;
+define('WP_CONTENT_DIR',__DIR__);
+function wp_mkdir_p($dir){return mkdir($dir);}
+function wp_slash($value){return $value;}
+function add_option($key,$value,...$args){update_option($key,$value);}
+function get_theme_mod($key){return 0;}
+function wp_get_post_parent_id($id){return 0;}
+function get_post_field(...$args){return 1;}
+function apply_filters($key,$v){return $key==='wutm_media_imagick'?(bool)getenv('WUTM_TEST_IMAGICK'):$v;}
+function get_bloginfo($key){return '測試';}
+function wp_parse_url($url,$component){return parse_url($url,$component);}
+function home_url(){return 'https://fixture.test';}
+function wp_date($format){return '2026';}
+function get_the_author_meta(...$args){return '作者';}
 define('ABSPATH',__DIR__.'/');define('WUTM_VERSION','test');define('DB_NAME','fixture');
 $hooks=[];$options=['wutm_media_encoder_settings'=>['quality'=>84,'formats'=>['jpeg','png'],'max_width'=>1920,'disabled_sizes'=>['medium','scaled']]];$styles=[];$scripts=[];$inline=[];$caps=true;$nonce=true;$files=[];$metas=[];$mimes=[];$postMeta=[];$deleted=[];$generateFail=false;$generateThrow=false;$updateFail=false;$scaled=false;$front=($argv[1]??'')==='frontend';
 class WP_Error {private $message;function __construct($code,$message){$this->message=$message;}function get_error_message(){return $this->message;}}
@@ -96,7 +109,7 @@ $_POST=['operation'=>'list','cursor'=>50];try{wutm_media_admin_ajax();}catch(Med
 $mode=$argv[1]??'policy';if($mode==='shell'){echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="wpbody-content">'.$shell.'</div><script>'.$inline['wutm-media-admin'].'</script>';exit;}
 if(!function_exists('imagewebp')){if(getenv('WUTM_REQUIRE_GD'))throw new RuntimeException('GD required for encoding regression');echo "GD fixture unavailable; real encoding checks require GD.\n";exit;}
 $temp=wp_normalize_path(sys_get_temp_dir()).'/wutm-media-'.bin2hex(random_bytes(5));mkdir($temp);$uploads=$temp.'/uploads';mkdir($uploads);$created=[];
-register_shutdown_function(function()use($temp){foreach([$temp.'/uploads',$temp] as $dir){foreach((array)glob($dir.'/*') as $f)if(is_file($f))unlink($f);if(is_dir($dir))rmdir($dir);}});
+register_shutdown_function(function()use($temp){foreach([$temp.'/uploads/wutm-vault',$temp.'/uploads',$temp] as $dir){foreach((array)glob($dir.'/*') as $f)if(is_file($f))unlink($f);if(is_dir($dir))rmdir($dir);}});
 function fixture_image($name){$file=$GLOBALS['uploads'].'/'.$name;$img=imagecreatetruecolor(40,30);imagefill($img,0,0,imagecolorallocate($img,40,100,160));imagepng($img,$file);unset($img);return $file;}
 class RealMediaEditor {
  private $file,$quality=82;function __construct($file){$this->file=$file;}
@@ -109,6 +122,22 @@ function wp_generate_attachment_metadata($id,$file){
  if($GLOBALS['generateFail']){$GLOBALS['metas'][$id]=['file'=>'partial'];return [];}
  if($GLOBALS['scaled']){$target=dirname($file).'/'.pathinfo($file,PATHINFO_FILENAME).'-scaled.webp';copy($file,$target);$file=$target;}
  return ['file'=>basename($file),'width'=>40,'height'=>30,'filesize'=>filesize($file),'sizes'=>[]];
+}
+if (getenv('WUTM_TEST_IMAGICK')) {
+    check(class_exists('Imagick') && Imagick::queryFormats('WEBP'),'Imagick with WebP required');
+    $canvas=wme_canvas(400,300,true);
+    $s=wme_profile();
+    $s['logo']=50; $s['text']=''; $s['tile']=true; $s['angle']=15;
+    $files[50]=fixture_image('logo.png');
+    foreach (['png','webp','jpeg'] as $format) {
+        $blob=wme_render($canvas->getImageBlob(),$s,true,$format);
+        check(getimagesizefromstring($blob)['mime']==='image/'.$format,'Imagick composite '.$format);
+        if ($format!=='jpeg') {
+            $result=imagecreatefromstring($blob);
+            check(imagecolorsforindex($result,imagecolorat($result,0,0))['alpha']===127,'Imagick transparency '.$format);
+        }
+    }
+    echo "Imagick transparency, logo tiling, rotation and three formats passed.\n";
 }
 $files[7]=fixture_image('example.png');$mimes[7]='image/png';$metas[7]=['file'=>'example.png','width'=>40,'height'=>30,'sizes'=>['thumbnail'=>['file'=>'old-thumb.png']]];
 fixture_image('old-thumb.png');$wpdb->locked=false;

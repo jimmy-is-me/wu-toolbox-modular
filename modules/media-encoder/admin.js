@@ -8,8 +8,46 @@
  const bytes=n=>n===null?'未知':n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB';
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
  function message(text,error=false){$('#wme-message').hidden=false;$('#wme-message').textContent=text;$('#wme-message').dataset.error=String(error);}
- function go(tab){root.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===tab)));['overview','library','settings'].forEach(t=>$('#wme-'+t).hidden=t!==tab);}
+ function go(tab){root.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===tab)));root.querySelectorAll('[role=tabpanel]').forEach(panel=>panel.hidden=panel.id!=='wme-'+tab);if(tab==='stamp')preview();}
  function totals(){return {count:0,images:0,webp:0,ready:0,bytes:0,known:0,recorded:0,saving:0};}
+ const form=$('#wme-save'),presets=$('#wme-presets');
+ const dim=$('#wme-dimensions .wme-panel');
+ for(const group of Array.from(form.querySelectorAll('.wme-setting')).filter(group=>group.querySelector('[name=resize_enabled],.wme-sizes'))){
+  group.querySelectorAll('input').forEach(input=>input.setAttribute('form',form.id));
+  dim.insertBefore(group,dim.lastElementChild);
+ }
+ let previewTimer,revision=0,operation='convert',hold=false,failed=0;
+ function preview(){
+  const current=++revision;
+  clearTimeout(previewTimer);
+  previewTimer=setTimeout(async()=>{
+   const hint=$('#wme-hint'),img=$('#wme-preview');
+   const data=new FormData(form);data.set('action','wutm_media_admin');data.set('nonce',cfg.nonce);data.set('operation','preview');
+   try {
+    const response=await fetch(cfg.url,{method:'POST',credentials:'same-origin',cache:'no-store',body:data});
+    const result=await response.json();
+    if(current!==revision)return;
+    if(!result.success)throw new Error(result.data?.message||'無法預覽');
+    img.src='data:image/png;base64,'+result.data.image;img.hidden=false;hint.textContent='依 840 × 480 示意圖預覽';
+   }catch(e){if(current===revision){img.hidden=true;hint.textContent=e.message;}}
+  },400);
+ }
+ presets.addEventListener('change',()=>{
+  form.elements.profile.value=presets.value;
+  for(const [key,value] of Object.entries(JSON.parse(presets.dataset.profiles)[presets.value])){
+   const input=form.elements.namedItem('wm['+key+']');if(!input)continue;
+   if(input.type==='checkbox')input.checked=value;else input.value=value;
+  }
+  preview();
+ });
+ $('#wme-stamp').addEventListener('input',preview);
+ $('#wme-all').addEventListener('change',e=>root.querySelectorAll('[data-wme-id]').forEach(box=>box.checked=e.target.checked));
+ $('#wme-run').addEventListener('click',()=>{
+  const ids=Array.from(root.querySelectorAll('[data-wme-id]:checked'),box=>Number(box.dataset.wmeId));
+  if(!ids.length)return message('請先選取圖片。',true);
+  start(ids,$('#wme-operation').value);
+ });
+ $('#wme-hold').addEventListener('click',()=>{hold=true;$('#wme-job-label').textContent='目前圖片完成後暫停';});
  function countRow(t,r,sign=1){t.count+=sign;if(r.mime.startsWith('image/'))t.images+=sign;if(r.mime==='image/webp')t.webp+=sign;if(r.convertible)t.ready+=sign;if(r.bytes!==null){t.bytes+=sign*r.bytes;t.known+=sign;}if(r.saving!==null){t.saving+=sign*r.saving;t.recorded+=sign;}}
  function controls(){
   root.querySelectorAll('[data-load]').forEach(b=>b.disabled=loading||job);
@@ -22,9 +60,13 @@
  }
  function draw(){
   const list=rows.filter(r=>(filter==='all'||(filter==='ready'?r.convertible:r.mime==='image/webp'))&&(r.name+' '+r.title).toLocaleLowerCase().includes(q.toLocaleLowerCase()));
+  $('#wme-all').checked=false;
   const body=$('#wme-rows');body.replaceChildren();
   list.forEach(r=>{
    const tr=el('tr'),file=el('td'),wrap=el('div',undefined,'wme-file');
+   if(['image/jpeg','image/png','image/webp'].includes(r.mime)){
+    const pick=el('input');pick.type='checkbox';pick.dataset.wmeId=r.id;pick.setAttribute('aria-label','選取 '+r.name);wrap.append(pick);
+   }
    if(r.thumb){const img=el('img');img.src=r.thumb;img.alt='';img.loading='lazy';img.width=42;img.height=42;wrap.append(img);}
    const name=el('div');name.append(el('strong',r.name),el('small',r.width&&r.height?r.width+' × '+r.height:r.mime));wrap.append(name);file.append(wrap);
    const size=el('td',bytes(r.bytes)),state=el('td'),tag=el('span',r.mime==='image/webp'?'WebP':r.convertible?'可轉換':r.mime==='image/gif'?'GIF · 保留原格式':!r.mime.startsWith('image/')?'非圖片 · 僅檢視':'無本機檔案','wme-badge');
@@ -97,23 +139,23 @@
  }
  async function step(){
   if(stop){job=false;$('#wme-job').hidden=true;draw();message('已停止後續轉換，原檔保留。');return;}
-  if(!queue.length){job=false;$('#wme-job').hidden=true;draw();message('本次 '+done+' 張圖片已轉換完成；原始檔與舊縮圖均保留。');return;}
-  if(document.hidden||performance.now()-round>20000){pause=true;$('#wme-job-label').textContent='已暫停：按繼續後才處理下一張。';$('#wme-resume').hidden=false;return;}
+  if(!queue.length){job=false;$('#wme-job').hidden=true;draw();message(operation==='convert'?'本次 '+done+' 張圖片已轉換完成；原始檔與舊縮圖均保留。':'完成 '+done+' 張，失敗或略過 '+failed+' 張。請重新載入查看處理紀錄。',failed>0);return;}
+  if(hold||document.hidden||performance.now()-round>20000){pause=true;$('#wme-job-label').textContent='已暫停：按繼續後才處理下一張。';$('#wme-resume').hidden=false;return;}
   const id=queue[0],r=rows.find(r=>r.id===id);$('#wme-job-label').textContent='正在處理 '+(r?.name||id)+' · 已完成 '+done+' 張';
   try{
-   const data=await request({operation:'convert',id:String(id)});
+   const data=await request({operation,id:String(id)});
    if(scanState&&scanState.complete){const previous=rows.find(r=>r.id===id);if(previous){countRow(scanState.totals,previous,-1);countRow(scanState.totals,data.row);}}
    rows=rows.map(r=>r.id===id?data.row:r);queue.shift();done++;
-   $('#wme-progress').value=Math.round(done/(done+queue.length)*100);
-   const item=el('div',undefined,'wme-activity');item.append(el('strong',data.record.name+' → WEBP'),el('p',bytes(data.record.before)+' → '+bytes(data.record.after)+' · '+data.record.at));
-   const recent=$('#wme-recent');recent.querySelector('.wme-empty')?.remove();recent.prepend(item);while(recent.children.length>12)recent.lastElementChild.remove();draw();
+   $('#wme-progress').value=Math.round((done+failed)/(done+failed+queue.length)*100);
+   if(operation==='convert'){const item=el('div',undefined,'wme-activity');item.append(el('strong',data.record.name+' → WEBP'),el('p',bytes(data.record.before)+' → '+bytes(data.record.after)+' · '+data.record.at));
+   const recent=$('#wme-recent');recent.querySelector('.wme-empty')?.remove();recent.prepend(item);while(recent.children.length>12)recent.lastElementChild.remove();}draw();
    await new Promise(resolve=>setTimeout(resolve,250));await step();
-  }catch(e){job=false;queue=[];$('#wme-job').hidden=true;draw();message(e.message+' 已完成的圖片不會重複轉換，未完成的原圖保留。',true);}
+  }catch(e){if(operation!=='convert'){failed++;queue.shift();$('#wme-progress').value=Math.round((done+failed)/(done+failed+queue.length)*100);message(e.message,true);await step();return;}job=false;queue=[];$('#wme-job').hidden=true;draw();message(e.message+' 已完成的圖片不會重複轉換，未完成的原圖保留。',true);}
  }
- function start(ids){
-  if(job||loading||(scanState&&!scanState.complete)||!supported||!ids.length)return;
-  if(!window.confirm('將逐張轉換 '+ids.length+' 張圖片並更新媒體紀錄與縮圖；保留原始檔和舊縮圖，因此可能增加磁碟占用。確定開始？'))return;
-  queue=ids;done=0;stop=false;pause=false;job=true;round=performance.now();$('#wme-job').hidden=false;$('#wme-progress').value=0;$('#wme-pause').disabled=false;$('#wme-resume').hidden=true;draw();step();
+ function start(ids,action="convert"){
+  if(job||loading||(scanState&&!scanState.complete)||(action==="convert"&&!supported)||!ids.length)return;
+  if(!window.confirm(action!=='convert'?$('#wme-operation').selectedOptions[0].textContent+' · '+ids.length+' 張。會建立新網址，舊檔仍可存取，還原會公開原始 EXIF。確定繼續？':'將逐張轉換 '+ids.length+' 張圖片並更新媒體紀錄與縮圖；保留原始檔和舊縮圖，因此可能增加磁碟占用。確定開始？'))return;
+  operation=action;hold=false;failed=0;queue=ids;done=0;stop=false;pause=false;job=true;round=performance.now();$('#wme-job').hidden=false;$('#wme-progress').value=0;$('#wme-pause').disabled=false;$('#wme-resume').hidden=true;draw();step();
  }
  root.addEventListener('click',e=>{
   const tab=e.target.closest('[data-tab]');if(tab){go(tab.dataset.tab);return;}
@@ -130,7 +172,7 @@
  $('#wme-prev').addEventListener('click',()=>load(history[history.length-1]||0,'prev'));
  $('#wme-search').addEventListener('input',e=>{q=e.target.value;draw();});
  $('#wme-quality').addEventListener('input',e=>$('#wme-quality-output').textContent=e.target.value+'%');
- $('#wme-resume').addEventListener('click',()=>{if(pause&&job){pause=false;round=performance.now();$('#wme-resume').hidden=true;step();}});
+ $('#wme-resume').addEventListener('click',()=>{if(pause&&job){hold=false;pause=false;round=performance.now();$('#wme-resume').hidden=true;step();}});
  $('#wme-pause').addEventListener('click',()=>{stop=true;if(pause){pause=false;queue=[];job=false;$('#wme-job').hidden=true;draw();message('已停止後續轉換，尚未處理的圖片維持原狀。');}else{$('#wme-pause').disabled=true;$('#wme-job-label').textContent='正在停止；等待已送出的圖片完成…';}});
  root.querySelector('[role=tablist]').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;const tabs=Array.from(root.querySelectorAll('[data-tab]')),i=tabs.indexOf(e.target);if(i<0)return;e.preventDefault();const b=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];b.focus();go(b.dataset.tab);});
  window.addEventListener('pagehide',()=>{stop=true;scanStop=true;if(controller)controller.abort();});

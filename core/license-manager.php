@@ -414,3 +414,18 @@ function wutm_license_is_valid(): bool {
 function wutm_license_can_update(): bool {
     return WUTM_License_Manager::instance()->can_update();
 }
+
+/** Local, read-only integration for Paper. Never trigger a network refresh. */
+function wutm_paper_status(): array {
+    $url = admin_url('admin.php?page=wu-toolbox-modular');
+    $licensed = null;
+    try {
+        $manager = WUTM_License_Manager::instance();
+        $state = $manager->state();
+        if ($manager->is_valid()) $licensed = true;
+        elseif (empty($state['transport_error_at'])) $licensed = false;
+    } catch (Throwable $error) {
+        // Leave the public status unknown without exposing internal details.
+    }
+    return ['version'=>WUTM_VERSION, 'licensed'=>$licensed, 'settings_url'=>$url, 'license_url'=>$url.'#wutm-license'];
+}

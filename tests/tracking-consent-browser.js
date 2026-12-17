@@ -206,6 +206,8 @@ async function browserVisitor(browser, layout = 'inline', optOut = false, width 
         }
 
         await page.locator('.wutm-atm-privacy-launcher').click();
+        assert.equal(await page.evaluate(()=>window.wutmAdsConsent),false);
+        await page.evaluate(()=>{window.paperEvents=[];window.addEventListener('wutm:ads-consent',e=>window.paperEvents.push(e.detail.granted));});
         await dialog.locator('[name=marketing]').check();
         await Promise.all([
             page.waitForRequest(request => request.url().includes('fbevents.js')),
@@ -222,6 +224,7 @@ async function browserVisitor(browser, layout = 'inline', optOut = false, width 
         await dialog.getByRole('button', {name:'拒絕非必要'}).click();
         await dialog.waitFor({state:'hidden'});
         await page.waitForFunction(() => window.wutmAtmConsent?.marketing === false && !window.wutmAtmConsent?.analytics);
+        assert.deepEqual(await page.evaluate(()=>[window.wutmAdsConsent,...window.paperEvents]),[false,true,false]);
         assert(await page.evaluate(() => window['ga-disable-G-FIXTURE'] === true));
         assert(await page.evaluate(() => window.fbq.queue.some(x => x[0] === 'consent' && x[1] === 'revoke')));
         scripts.length = 0;
@@ -270,6 +273,7 @@ async function browserVisitor(browser, layout = 'inline', optOut = false, width 
                 assert.equal(await launcher.evaluate(el => getComputedStyle(el).position), 'fixed');
                 assert((await launcher.boundingBox()).width < 140);
                 await page.waitForFunction(() => [...document.scripts].some(script => script.src.includes('fbevents.js')));
+                assert.equal(await page.evaluate(()=>window.wutmAdsConsent),false,'Policy defaults are not explicit consent');
                 assert(!visitor.api.includes('save'), 'Defaults do not write consent.');
                 await launcher.click();
                 const prefs = page.locator('#wutm-atm-privacy-dialog');

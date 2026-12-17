@@ -2,6 +2,7 @@
 /** Isolated licensing client; no real network or database writes. */
 define('ABSPATH',__DIR__);define('HOUR_IN_SECONDS',3600);define('MINUTE_IN_SECONDS',60);define('WUTM_VERSION','fixture');
 $options=[];$home='https://temporary.example.test/';$allowed=true;$bad_nonce=false;$serial=0;$requests=[];$reply=[];$wp_version='fixture';
+function admin_url($path){return home_url('wp-admin/'.$path);}
 function add_action(...$args){}
 function get_option($key,$default=false){return $GLOBALS['options'][$key]??$default;}
 function update_option($key,$value,...$args){$GLOBALS['options'][$key]=$value;}
@@ -54,10 +55,15 @@ try{$client->handle_rebind();throw new LogicException('Missing confirmation');}c
 $client->reset_site_identity();verify($client->site_uuid()!==$before&&count($requests)===1,'Explicit recovery creates new identity without releasing old record');
 $reply=['activation_token'=>'new-token','valid'=>true,'status'=>'active'];
 verify($client->activate('VALID-KEY')['success']&&$client->is_valid(),'New identity can bind through normal server authorization');
+$public=wutm_paper_status();
+verify($public['licensed']===true && count($requests)===2 && array_keys($public)===['version','licensed','settings_url','license_url'],'Paper reads cached license only');
 verify($requests[1][1]['body']['site_url']===$home&&$requests[1][1]['body']['site_uuid']===$client->site_uuid(),'Wire uses official domain and new UUID');
 $client->reset_site_identity();$reply=['code'=>'site_limit','message'=>'網站名額已滿','http_code'=>403];
 verify(!$client->activate('VALID-KEY')['success']&&!$client->is_valid(),'Quota remains enforced after reset');
 foreach(['revoked','expired','suspended'] as $code){$reply=['code'=>$code,'message'=>$code,'http_code'=>403];verify(!$client->activate('VALID-KEY')['success']&&!$client->is_valid(),'Server denial enforced: '.$code);}
+verify(wutm_paper_status()['licensed']===false,'Paper reports denied license');
+$options[WUTM_License_Manager::STATE_OPTION]['transport_error_at']=time();
+verify(wutm_paper_status()['licensed']===null,'Paper reports unknown after transport error');
 $base=$client->site_uuid();$home='https://production.example.test/subsite/';verify($client->site_uuid()!==$base,'Different subdirectory is a different installation');
 verify(!array_filter($requests,static fn($request)=>str_ends_with($request[0],'/deactivate')),'No automatic deactivation requests');
 echo "License domain migration passed: URL-replacement detection, stable UUID, canonical URLs, explicit recovery, nonce/capability, no automatic release and server quotas.\n";

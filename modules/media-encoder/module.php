@@ -51,86 +51,30 @@ function wutm_media_has_memory(string $path): bool {
     $size = @getimagesize($path);
     if (!is_array($size)) return true;
     $limit = wp_convert_hr_to_bytes((string) ini_get('memory_limit'));
-    return $limit <= 0 || memory_get_usage(true) + ((int) $size[0] * (int) $size[1] * 8 * 1.5) <= $limit; // 增加 1.5 倍緩衝以策安全
+    return $limit <= 0 || memory_get_usage(true) + ((int) $size[0] * (int) $size[1] * 16 + filesize($path) * 5 + 16777216) <= $limit;
 }
 
-function wutm_media_to_webp(string $source, int $quality) {
-    if (!is_readable($source) || !wutm_media_has_memory($source)) {
-        return new WP_Error('media_encoder_memory', __('圖片太大或可用記憶體不足，無法轉換。', 'wu-toolbox-modular'));
-    }
-    wp_raise_memory_limit('image');
 
-    $editor = wp_get_image_editor($source);
-    if (is_wp_error($editor)) return $editor;
 
-    $editor->set_quality(max(1, min(100, $quality)));
-    $info = pathinfo($source);
-    $path = $info['dirname'] . '/' . $info['filename'] . '.webp';
-
-    // 避免檔名重複
-    if (file_exists($path)) {
-        $path = $info['dirname'] . '/' . wp_unique_filename($info['dirname'], $info['filename'] . '.webp');
-    }
-
-    $saved = $editor->save($path, 'image/webp');
-    if (is_wp_error($saved) || ($saved['mime-type'] ?? '') !== 'image/webp') {
-        if (is_array($saved) && !empty($saved['path']) && file_exists($saved['path'])) {
-            wp_delete_file($saved['path']);
-        }
-        return is_wp_error($saved) ? $saved : new WP_Error('media_encoder_webp', __('伺服器處理 WebP 編碼失敗。', 'wu-toolbox-modular'));
-    }
-    return $saved;
-}
-
-function wutm_media_resize_upload($upload) {
-    $s = wutm_media_settings();
-    if (empty($s['resize_enabled']) || !is_array($upload) || isset($upload['error']) || !in_array($upload['type'] ?? '', ['image/jpeg','image/png','image/webp'], true)) return $upload;
-
-    $file = $upload['file'] ?? '';
-    $size = $file ? @getimagesize($file) : false;
-    $w = (int) ($s['max_width'] ?? 0); $h = (int) ($s['max_height'] ?? 0);
-
-    if (!$size || ($w <= 0 && $h <= 0) || ($w <= 0 || $size[0] <= $w) && ($h <= 0 || $size[1] <= $h) || !wutm_media_has_memory($file)) return $upload;
-
-    $editor = wp_get_image_editor($file);
-    if (is_wp_error($editor)) return $upload;
-
-    $result = $editor->resize($w > 0 ? $w : null, $h > 0 ? $h : null, false);
-    if (!is_wp_error($result)) $editor->save($file);
-
-    return $upload;
-}
-
-function wutm_media_convert_upload($upload) {
-    $s = wutm_media_settings();
-    // 強化：若上傳已出錯，或未啟用，或不支援轉換，直接返回原圖
-    if (empty($s['webp_enabled']) || !is_array($upload) || isset($upload['error']) || !wutm_media_convertible((string) ($upload['type'] ?? ''), $s)) {
-        return $upload;
-    }
-
-    $saved = wutm_media_to_webp((string) ($upload['file'] ?? ''), (int) $s['quality']);
-    if (is_wp_error($saved)) {
-        return $upload; // 轉換失敗時，優雅退回，保留並上傳原圖
-    }
-
-    $old_file = $upload['file'];
-    if (!empty($s['replace_original']) && file_exists($old_file)) {
-        wp_delete_file($old_file);
-    }
-
+/** Resolve only real, readable files inside this site's upload directory. */
+function wutm_media_local_file(string $file): string {
     $uploads = wp_get_upload_dir();
-    $url = str_replace(wp_normalize_path($uploads['basedir']), $uploads['baseurl'], wp_normalize_path($saved['path']));
-
-    return [
-        'file' => $saved['path'],
-        'url'  => $url,
-        'type' => 'image/webp',
-        'ext'  => 'webp' // 確保有些外掛檢查 ext 時不會報錯
-    ];
+    $root = realpath($uploads['basedir']);
+    $real = $file !== '' ? realpath($file) : false;
+    if (!$root || !$real || !is_file($real) || !is_readable($real)) return '';
+    $root = trailingslashit(wp_normalize_path($root));
+    $real = wp_normalize_path($real);
+    if (DIRECTORY_SEPARATOR === '\\') return stripos($real, $root) === 0 ? $real : '';
+    return strpos($real, $root) === 0 ? $real : '';
 }
 
-add_filter('wp_handle_upload', 'wutm_media_resize_upload', 10);
-add_filter('wp_handle_upload', 'wutm_media_convert_upload', 20);
+// Preserve WordPress' original base spelling (mixed separators on Windows).
+function wme_wp_path(string $path): string {
+    $base=wp_get_upload_dir()['basedir'];
+    return $base.substr($path,strlen(wp_normalize_path(realpath($base))));
+}
+
+require_once __DIR__.'/pipeline.php';
 
 // ==========================================
 // 單一圖片手動轉換功能 (Media Edit 頁面)
@@ -190,6 +134,7 @@ function wutm_ajax_convert_single_webp() {
     check_ajax_referer('wutm_convert_single_' . $post_id);
     if (!current_user_can('edit_post', $post_id)) wp_send_json_error('權限不足');
     $result = wutm_media_convert_attachment($post_id, true);
+    wme_log($post_id,"convert",is_wp_error($result)?$result->get_error_message():"完成");
     if (is_wp_error($result)) wp_send_json_error($result->get_error_message());
     wp_send_json_success('轉換完成');
 }
@@ -240,6 +185,15 @@ add_action('admin_post_wutm_save_media_encoder', function () {
         'max_height' => min(10000, absint($_POST['max_height'] ?? 0)),
         'disabled_sizes' => array_values(array_intersect($sizes, array_map('sanitize_key', array_filter((array) ($_POST['disabled_sizes'] ?? []), 'is_scalar')))),
     ];
+    $old=wutm_media_settings();
+    $data['profiles']=$old['profiles']??[];
+    $data['profile']=$old['profile']??'預設';
+    if (isset($_POST['profile'],$_POST['wm']) && is_string($_POST['profile']) && is_array($_POST['wm'])) {
+        $name=wp_html_excerpt(sanitize_text_field(wp_unslash($_POST['profile'])),40,'') ?: '預設';
+        if (count($data['profiles'])>=20 && !isset($data['profiles'][$name])) wp_die('設定檔最多 20 組');
+        $data['profile']=$name;
+        $data['profiles'][$name]=wme_clean(wp_unslash($_POST['wm']));
+    }
     update_option(WUTM_MEDIA_OPTION, $data, false);
     wp_safe_redirect(add_query_arg(['page' => 'wu-media-encoder', 'updated' => '1'], admin_url('admin.php')));
     exit;

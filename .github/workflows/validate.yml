@@ -7,6 +7,15 @@ on:
 permissions:
   contents: read
 jobs:
+  media-imagick:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test isolated Ubuntu image libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-imagick php8.3-gd
+          WUTM_TEST_IMAGICK=1 WUTM_REQUIRE_GD=1 /usr/bin/php8.3 tests/media-encoder.php
   validate:
     runs-on: ubuntu-latest
     services:
