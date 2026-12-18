@@ -32,6 +32,40 @@ function wme_signature(array &$s,int $author,bool $mark,string $format): string 
     return hash('sha256',serialize([$s,$assets,$mark,$format]));
 }
 
+// Raw REST uploads use wp_handle_sideload and may not populate PHP form fields.
+// Track the active request only, including nested REST dispatches.
+add_filter('rest_request_before_callbacks',static function($response,$handler,$request){
+    $GLOBALS['wme_requests'][]=$request;
+    return $response;
+},0,3);
+add_filter('rest_request_after_callbacks',static function($response,$handler,$request){
+    if (!empty($GLOBALS['wme_requests']) && end($GLOBALS['wme_requests'])===$request) {
+        array_pop($GLOBALS['wme_requests']);
+    }
+    return $response;
+},PHP_INT_MAX,3);
+
+function wme_upload_origin(): array {
+    $request=empty($GLOBALS['wme_requests'])?null:end($GLOBALS['wme_requests']);
+    $media=$request && $request->get_method()==='POST' && rtrim($request->get_route(),'/')==='/wp/v2/media';
+    $parent=absint($media?$request->get_param('post'):($_POST['post_id']??$_POST['post']??0));
+    if (!empty($_COOKIE['wutm_skip_stamp']) || !empty($_REQUEST['wutm_skip_stamp']) ||
+        ($media && $request->get_param('wutm_skip_stamp'))) return [$parent,'已選擇略過浮水印'];
+    $context=$media?$request->get_param('context'):($_REQUEST['context']??'');
+    if (!in_array($context,[null,'','edit','view'],true) || !empty($_REQUEST['customize_changeset_uuid'])
+        || !in_array($_POST['post_data']['context']??'',['','edit','view'],true)) return [$parent,'自訂器或特殊素材上傳'];
+    if (!current_user_can('upload_files')) return [$parent,'無上傳權限'];
+    if ($parent) {
+        if (!current_user_can('edit_post',$parent) || !in_array(get_post_type($parent),['post','page','product','product_variation'],true)) {
+            return [$parent,'未支援的父文章或無編輯權限'];
+        }
+    } elseif (!$media && !in_array($_REQUEST['action']??'',['upload-attachment','post-attachment'],true)
+        && !in_array($GLOBALS['pagenow']??'',['async-upload.php','media-new.php'],true)) {
+        return [0,'無法確認上傳來源'];
+    }
+    return [$parent,''];
+}
+
 function wme_upload($upload) {
     if (!is_array($upload) || !empty($upload['error']) || empty($upload['file']) ||
         !in_array($upload['type']??'',['image/jpeg','image/png','image/webp','image/gif'],true)) return $upload;
@@ -41,18 +75,13 @@ function wme_upload($upload) {
     try {
         $source=wutm_media_local_file($upload['file']);
         if (!$source || wp_get_image_mime($source)!==$upload['type']) return $upload;
+        if (function_exists('wp_raise_memory_limit')) wp_raise_memory_limit('image');
         wme_guard($source);
         [$w,$h]=getimagesize($source);
         $resize=$s['resize_enabled'] && (($s['max_width'] && $w>$s['max_width']) || ($s['max_height'] && $h>$s['max_height']));
-        $parent=absint($_POST['post_id']??$_POST['post']??0);
-        // Direct media-library uploads have no parent. Exclude sideloads and customizer assets.
-        $library=!$parent && current_user_can('upload_files') &&
-            (in_array($_REQUEST['action']??'',['upload-attachment','post-attachment'],true)
-             || in_array($GLOBALS['pagenow']??'',['async-upload.php','media-new.php'],true));
-        $mark=$s['auto'] && empty($_REQUEST['wutm_skip_stamp']) && empty($_COOKIE['wutm_skip_stamp']) && ($library || ($parent && current_user_can('edit_post',$parent)
-            && in_array(get_post_type($parent),['post','page','product','product_variation'],true)))
-            && empty($_REQUEST['context']) && empty($_REQUEST['customize_changeset_uuid']);
-        if ($s['auto'] && !$mark) wme_log(0,'上傳','略過浮水印：未確認用途或選擇略過');
+        [$parent,$reason]=wme_upload_origin();
+        $mark=$s['auto'] && $reason==='';
+        if ($s['auto'] && !$mark) wme_log(0,'上傳','略過浮水印：'.$reason);
         if (!$convert && !$resize && !$mark && !$s['privacy']) return $upload;
         if (wme_excluded($s,0,$parent,$source)) { wme_log(0,'上傳','符合排除條件'); return $upload; }
         $format=$convert?'webp':substr($upload['type'],6);
@@ -89,7 +118,9 @@ add_action('add_attachment',static function($id){
         wme_original($ref);
         update_post_meta($id,'_wutm_stamp',['hash'=>$signature,'marked'=>$mark,'digest'=>hash_file('sha256',$file)]);
         if ($remove && $file!==$old && hash_file('sha256',$old)===$ref['sha']) wp_delete_file($old);
-        wme_log($id,'上傳',$mark?'已套印':'已處理');
+        $result=$mark?'已套印':'已處理';
+        if (wp_get_image_mime($file)==='image/webp') $result.=' · WebP';
+        wme_log($id,'上傳',$result);
     } catch (Throwable $e) { wme_log($id,'上傳',wme_reason($e)); }
 });
 

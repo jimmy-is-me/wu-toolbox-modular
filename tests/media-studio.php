@@ -91,6 +91,34 @@ try {
     $visible=false;
     for ($x=0;$x<160;$x++) for ($y=0;$y<90;$y++) if ((imagecolorat($decoded,$x,$y)>>24)<127) $visible=true;
     wme_assert($visible,'Visible watermark pixels');
+    // Gutenberg may post raw media with no parent and no classic AJAX action.
+    update_option(WUTM_MEDIA_OPTION,['webp_enabled'=>true,'replace_original'=>true,
+        'resize_enabled'=>true,'max_width'=>600,'profile'=>'A','profiles'=>['A'=>$direct]]);
+    $black=imagecreatetruecolor(900,600);
+    ob_start(); imagejpeg($black); $payload=ob_get_clean();
+    foreach ([false,true] as $skip) {
+        $request=new WP_REST_Request('POST','/wp/v2/media');
+        $request->set_header('Content-Type','image/jpeg');
+        $request->set_header('Content-Disposition','attachment; filename="wm-test.jpg"');
+        $request->set_param('context','edit');
+        if ($skip) $request->set_param('wutm_skip_stamp',1);
+        $request->set_body($payload);
+        $response=rest_do_request($request);
+        wme_assert($response->get_status()===201,'REST upload succeeded');
+        $attachment=$response->get_data()['id'];
+        $path=get_attached_file($attachment);
+        wme_assert(wp_get_image_mime($path)==='image/webp','REST WebP');
+        $decoded=imagecreatefromwebp($path);
+        wme_assert(imagesx($decoded)===600 && imagesy($decoded)===400,'REST resize');
+        $visible=false;
+        for ($x=0;$x<600;$x++) for ($y=0;$y<400;$y++) {
+            if ((imagecolorat($decoded,$x,$y)&255)>30) $visible=true;
+        }
+        wme_assert($visible===!$skip && empty($GLOBALS['wme_requests']),'REST watermark pixels and request cleanup');
+        wme_assert(wme_original(get_post_meta($attachment,'_wutm_master',true))===$payload,'REST original retained');
+        wme_assert(!empty(wp_get_attachment_metadata($attachment)['sizes']),'REST thumbnails');
+        wp_delete_attachment($attachment,true);
+    }
     $settings+=['resize_enabled'=>true,'max_width'=>80,'webp_enabled'=>true,'replace_original'=>true];
     update_option(WUTM_MEDIA_OPTION,$settings);
     $uploads=wp_upload_dir();

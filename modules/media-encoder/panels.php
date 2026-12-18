@@ -10,13 +10,14 @@ function wme_panels(array $s): void {
       <div class="wme-panel">
       <?php if ($group==='stamp'): ?>
         <h2>自動浮水印</h2>
+        <p>已儲存設定 · 自動套印<?php echo $profile['auto']?'開啟':'關閉'; ?> · WebP 轉換<?php echo !empty($s['webp_enabled'])?'開啟':'關閉'; ?><?php if (!empty($_COOKIE['wutm_skip_stamp'])) echo ' · 此瀏覽器目前暫停套印，請至上傳視窗取消略過。'; ?></p>
         <div class="wme-row"><label>載入設定檔
           <select id="wme-presets" data-profiles="<?php echo esc_attr(wp_json_encode($profiles)); ?>">
           <?php foreach ($profiles as $name=>$values): ?><option <?php echo (string)$name===(string)$active?'selected':''; ?>><?php echo esc_html($name); ?></option><?php endforeach; ?>
           </select></label>
           <label>另存或更新名稱 <input form="wme-save" name="profile" maxlength="40" required value="<?php echo esc_attr($active); ?>"></label>
         </div>
-        <p>以新名稱儲存即可新增並啟用設定檔。包含 EXIF 和排除規則。支援媒體庫直接上傳及文章內上傳。上傳品牌素材前請勾選略過。</p>
+        <p>以新名稱儲存即可新增並啟用設定檔。包含 EXIF 和排除規則。支援媒體庫、區塊編輯器和 WordPress REST 媒體上傳。開啟「上傳時自動套印」並啟用 WebP 轉換後，符合條件的新圖會先套印再輸出 WebP。上傳品牌素材前請勾選略過。</p>
         <p>預覽取最近可用圖片，不會修改原圖。預設使用內建繁中字型，無須下載。變數可用 {site_name}、{site_domain}、{year}、{author}、{copyright}。多筆排除條件以逗號分隔。</p>
         <div class="wme-studio"><div>
       <?php else: ?>
