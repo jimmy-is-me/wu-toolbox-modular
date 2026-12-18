@@ -51,6 +51,13 @@ add_action('admin_menu', function (): void {
         }
     }
 
+    foreach ($entries as $index => $entry) {
+        if (($entry[2] ?? '') === 'wutm-sharing-overview') {
+            if (wutm_toolbox_hidden() && wutm_toolbox_is_owner()) $ordered[] = $entry;
+            $used[$index] = true;
+        }
+    }
+
     foreach ($groups as $group => $items) {
         $group_entries = [];
         foreach ($items as $key => $module) {

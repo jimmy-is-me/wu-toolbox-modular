@@ -25,6 +25,14 @@ function wutm_toolbox_shared_modules(): array {
         return wutm_module_can_share($key, $module) && wutm_module_is_shared($key) && wutm_shared_module_available($key, $module);
     }, ARRAY_FILTER_USE_BOTH);
 }
+function wutm_sharing_lists(): array {
+    $lists = ['open'=>wutm_toolbox_shared_modules(), 'pending'=>[], 'closed'=>[]];
+    foreach (wutm_modules() as $key=>$module) {
+        if (isset($lists['open'][$key]) || !wutm_module_can_share($key,$module)) continue;
+        $lists[wutm_module_is_shared($key)?'pending':'closed'][$key]=$module;
+    }
+    return $lists;
+}
 function wutm_toolbox_can_view(): bool {
     return wutm_toolbox_can_manage() || (current_user_can('manage_options') && (bool) wutm_toolbox_shared_modules());
 }
@@ -57,7 +65,7 @@ function wutm_is_shared_menu_target(string $slug): bool {
 }
 function wutm_render_module_share(string $key, array $module, bool $enabled): void {
     if (!wutm_toolbox_is_owner() || !wutm_module_can_share($key, $module)) return;
-    echo '<label class="wutm-share-control"><input type="checkbox" class="wutm-share-toggle" data-share-module="' . esc_attr($key) . '" ' . (wutm_module_is_shared($key) ? 'checked ' : '') . (!$enabled ? 'disabled ' : '') . '> <span>開放給其他管理員使用-出現在主選單</span></label>';
+    echo '<label class="wutm-share-control"><input type="checkbox" class="wutm-share-toggle" data-share-module="' . esc_attr($key) . '" ' . (wutm_module_is_shared($key) ? 'checked ' : '') . (!$enabled ? 'disabled ' : '') . '> <span>開放給其他管理員使用</span></label>';
 }
 add_action('wp_ajax_wutm_share_module', function (): void {
     check_ajax_referer('wutm_share_module', 'nonce');
