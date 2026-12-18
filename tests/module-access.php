@@ -70,9 +70,30 @@ share('custom-cursor', 1, 'nonce');
 $bad_nonce = false;
 share('custom-cursor', 1, 'success:1');
 check(wutm_module_is_shared('custom-cursor'), 'Preference persisted');
+function add_submenu_page($parent,$title,$label,$cap,$slug,$callback) {
+    $GLOBALS['overview_menu']=[$parent,$slug,$cap];
+    return 'overview';
+}
+require dirname(__DIR__).'/core/sharing-overview.php';
+$register=end($hooks['admin_menu']);
+$register();
+check($overview_menu===['wu-toolbox-modular','wutm-sharing-overview','manage_options'],'Owner gets Toolbox submenu');
+unset($overview_menu);
+$current=2;
+$register();
+check(!isset($overview_menu),'Shared account has no overview menu');
+try { wutm_render_sharing_overview(); throw new RuntimeException('Access granted'); }
+catch (RuntimeException $error) { check($error->getMessage()==='denied','Overview URL blocked'); }
+$current=1;
+$lists=wutm_sharing_lists();
+check($lists['open']===wutm_toolbox_shared_modules() && isset($lists['closed']['admin-bar-cleaner']), 'Overview matches actual shared dashboard');
+check(!isset($lists['closed']['admin-menu-editor']), 'Private tools excluded');
+$options[wutm_module_option('custom-cursor')]=0;
+check(isset(wutm_sharing_lists()['pending']['custom-cursor']), 'Unavailable saved grant reported separately');
+$options[wutm_module_option('custom-cursor')]=1;
 check(wutm_is_shared_menu_target('wu-custom-cursor') && !wutm_is_shared_menu_target('unrelated'), 'Only explicitly shared route survives old menu-editor hiding');
 ob_start(); wutm_render_module_share('custom-cursor', wutm_get_module('custom-cursor'), true); $html = ob_get_clean();
-check(strpos($html, '開放給其他管理員使用-出現在主選單') !== false && strpos($html, 'checked') !== false, 'Card control matches saved state');
+check(strpos($html, '開放給其他管理員使用') !== false && strpos($html, 'checked') !== false, 'Card control matches saved state');
 $options[wutm_module_option('admin-bar-cleaner')] = 1;
 $menu = [['Existing', 'manage_options', 'existing.php'], ['Toolbox', 'manage_options', 'wu-toolbox-modular']];
 $submenu['existing.php'] = [['Cleaner', 'manage_options', 'admin.php?page=wu-admin-bar-cleaner'], ['Native', 'read', 'native.php']];
