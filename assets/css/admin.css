@@ -202,3 +202,12 @@
 .wutm-cursor-preview p { margin-top:0; }
 
 .wutm-admin-screen .wutm-module-tab[hidden]{display:none}
+
+/* Native disclosure works without JavaScript and keeps forms untouched. */
+.wutm-admin-screen .wutm-task-guide { margin:16px 20px 12px 0; padding:12px 16px; border:1px solid #d8e2f0; background:#f6f9ff; border-radius:10px; color:#192d48; font-size:14px; line-height:1.75; overflow-wrap:anywhere; }
+.wutm-admin-screen .wutm-task-guide summary { cursor:pointer; font-weight:600; color:#1747ac; }
+.wutm-admin-screen .wutm-task-guide summary:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+.wutm-admin-screen .wutm-task-guide ol { margin:10px 0 0; padding-inline-start:1.5em; }
+.wutm-admin-screen .wutm-task-guide li { list-style:decimal; margin-bottom:6px; }
+.wutm-admin-screen .wutm-card .wutm-task-guide { margin:0 0 12px; padding:0; background:transparent; border:0; color:var(--wutm-muted); font-size:13px; }
+.wutm-admin-screen .wutm-card .wutm-task-guide summary { color:var(--wutm-primary,#1747ac); }

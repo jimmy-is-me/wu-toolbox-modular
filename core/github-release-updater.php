@@ -58,6 +58,7 @@ final class WUTM_GitHub_Release_Updater {
         $release_notes = !empty($release['body']) ? wp_kses_post(wpautop($release['body'])) : '';
 
 		$changelog = '
+            <h4>4.6.1</h4><ul><li>更新功能卡文字，新增可展開的操作步驟與驗證提醒。</li><li>補充物流白名單操作、冷凍配送、浮水印開關及折價券公開限制說明。</li></ul>
             <h4>4.6.0</h4><ul><li>新增主帳號專用的其他管理員開放清單，支援搜尋及調整開放狀態。</li><li>修正 REST 上傳轉 WebP 時遺漏浮水印。</li></ul>
             <h4>4.5.9</h4><ul><li>商品限制物流新增物流白名單、專屬配送、商品與分類授權及分包判斷。</li></ul>
             <h4>4.5.8</h4><ul><li>修正媒體上傳模板外露，支援媒體庫直接上傳套印、內建繁中字型及最新照片預覽。</li></ul>

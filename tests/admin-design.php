@@ -79,12 +79,25 @@ if (($argv[1] ?? '') === 'recovery') {
 }
 if (($argv[1] ?? 'policy') === 'policy') {
     check(wutm_admin_design_screen(), 'Own callback works under renamed parent menu');
+    foreach ($hooks['all_admin_notices'] as $notice) $notice();
+    $registry = wutm_modules();
+    foreach (wutm_admin_guides() as $slug => $steps) {
+        check(isset($registry[$slug]) && count($steps) >= 2, 'Guide has a card and steps: ' . $slug);
+    }
+    check(strpos($registry['shipping-temperature']['description'], '冷凍') !== false, 'Frozen shipping is discoverable');
+    $plugin_page = 'wu-product-shipping-restrict';
+    ob_start(); wutm_settings_guide(); $guide = ob_get_clean();
+    check(strpos($guide, '物流白名單') !== false && strpos($guide, '<form') === false, 'Guide explains shipping without extra forms');
+    ob_start(); wutm_admin_guide('media-encoder', '<img src=x>'); $guide = ob_get_clean();
+    check(strpos($guide, '<img') === false && strpos($guide, '上傳時自動套印') !== false, 'Escaped title and watermark instructions');
     foreach ($hooks['admin_enqueue_scripts'] as $fn) $fn();
     check(count($styles) === 2 && count($scripts) === 1, 'Shared base/component styles and one script on an owned page');
     $styles = $scripts = [];
     foreach (['dashboard','product','woocommerce_page_wc-settings','foreign_page_wu-other','toplevel_page_site-ai-foreign'] as $id) {
         $screen->id = $id; $_GET['page'] = 'wu-looks-owned'; attach_page($id, 'foreign_page');
         foreach ($hooks['admin_enqueue_scripts'] as $fn) $fn();
+        ob_start(); foreach ($hooks['all_admin_notices'] as $notice) $notice(); $guide = ob_get_clean();
+        check($guide === '', 'No guide on foreign screen: ' . $id);
         check(!wutm_admin_design_screen() && !$styles && !$scripts, 'No styling on foreign/native callback: ' . $id);
     }
     $screen->id = 'renamed-toolbox_page_wu-custom-cursor'; $admin = false;

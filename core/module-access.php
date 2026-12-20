@@ -122,6 +122,7 @@ function wutm_render_toolbox_visibility(): void {
             <input type="hidden" name="action" value="wutm_toolbox_visibility"><?php wp_nonce_field('wutm_toolbox_visibility'); ?>
             <label><input type="checkbox" name="hide_toolbox" value="1" <?php checked(wutm_toolbox_hidden()); ?>> 向其他管理員隱藏 WumetaxToolkit</label>
             <p class="description">預設不開啟。勾選並儲存後，以目前登入的管理員作為 Toolbox 主帳號，與「後台介面管理」及「後台選單編輯器」的主帳號設定無關。其他管理員僅能看到已開放且啟用的模組；沒有開放模組時不顯示 Toolbox。這不會變更 WordPress 角色與權限。</p>
+            <p class="description">儲存後，主帳號可到「Wu Toolbox → 其他管理員開放清單」查看已開放、暫不可用及未開放的功能。取消開放不會停用模組。</p>
             <?php if ($owner): $user = get_userdata($owner[0]); ?><p>目前主帳號：<?php echo esc_html(($user->display_name ?? $user->user_login ?? '') . '（ID：' . $owner[0] . '）'); ?></p><?php endif; ?>
             <p class="submit"><button type="submit" class="button button-primary">儲存</button> <button type="reset" class="button">取消</button></p>
             <p class="description">「取消」還原未儲存的修改；若要停止隱藏，取消勾選後按「儲存」，即可解除主帳號指定並恢復開放。</p>

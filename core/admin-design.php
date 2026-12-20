@@ -1,6 +1,11 @@
 <?php
 /** Tech Precision presentation adapter. Never changes module options or callbacks. */
 defined('ABSPATH') || exit;
+add_action('all_admin_notices', static function (): void {
+    if (!wutm_admin_design_screen()) return;
+    require_once __DIR__ . '/admin-guides.php';
+    wutm_settings_guide();
+});
 
 /** New modules use this presentation contract; form ownership stays with callers. */
 function wutm_admin_page_open(string $title, string $description = ''): void {

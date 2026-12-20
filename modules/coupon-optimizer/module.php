@@ -220,7 +220,7 @@ final class WUTM_Coupon_Optimizer {
         echo '<div class="options_group"><p class="form-field"><label for="wutm_coupon_public">折價券公開顯示</label>';
         echo '<input type="hidden" name="wutm_coupon_visibility_present" value="1">';
         echo '<input type="checkbox" id="wutm_coupon_public" name="wutm_coupon_public" value="1" ' . checked($visible, true, false) . '>';
-        echo '<span class="description">勾選後，符合條件的會員可在折價券清單看到。未勾選時，取得代碼或連結的顧客仍可依使用限制套用；代碼可能被轉傳。指定對象請使用「允許的電子郵件」。</span></p></div>';
+        echo '<span class="description"><strong>不公開只會隱藏清單中的折價券。</strong>勾選後，符合條件的會員可在清單看到。取得代碼或連結的顧客仍可依使用限制套用，代碼可能被轉傳。限定對象請設定「允許的電子郵件」。</span></p></div>';
     }
 
     public function save_allowed_email_selector($coupon_id, $coupon = null): void {
