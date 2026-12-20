@@ -25,7 +25,7 @@ function wme_work_install(): void {
       UNIQUE KEY item (owner,kind,attachment,pathkey),
       KEY lookup (owner,kind,status,serial),
       KEY size_lookup (owner,kind,bytes),
-      KEY grouping (owner,kind,digest,pathkey)
+      KEY digest_lookup (owner,kind,digest,pathkey)
     ) ".$wpdb->get_charset_collate().';');
     if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)))!==$table) throw new RuntimeException('無法建立媒體工作資料表');
     update_option('wme_work_schema','1',false);

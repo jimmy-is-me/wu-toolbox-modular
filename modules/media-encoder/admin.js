@@ -53,6 +53,8 @@
  $('#wme-hold').addEventListener('click',()=>jobCommand('batch','pause'));
  function countRow(t,r,sign=1){t.count+=sign;if(r.mime.startsWith('image/'))t.images+=sign;if(r.mime==='image/webp')t.webp+=sign;if(r.convertible)t.ready+=sign;if(r.bytes!==null){t.bytes+=sign*r.bytes;t.known+=sign;}if(r.saving!==null){t.saving+=sign*r.saving;t.recorded+=sign;}}
  function controls(){
+  $('#wme-find').disabled=loading;
+  $('#wme-run').disabled=loading;
   root.querySelectorAll('[data-load]').forEach(b=>b.disabled=loading);
   $('#wme-prev').disabled=loading||!history.length;$('#wme-next').disabled=loading||!more;
   $('#wme-batch').disabled=loading||!!(scanState&&!scanState.complete)||!supported||!rows.some(r=>r.convertible);
