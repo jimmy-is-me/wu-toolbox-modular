@@ -1,16 +1,7 @@
 <?php
 defined('ABSPATH') || exit;
 
-function wme_fonts(): array {
-    static $localFonts;
-    if ($localFonts!==null) return apply_filters('wutm_media_fonts',$localFonts);
-    $fonts=[''=>__DIR__.'/fonts/NotoSansTC.ttf'];
-    foreach (glob(WP_CONTENT_DIR.'/wutm-fonts/*') ?: [] as $path) {
-        if (preg_match('/\.(ttf|otf)$/iD',$path) && is_file($path) && is_readable($path)) $fonts[basename($path)]=$path;
-    }
-    $localFonts=$fonts;
-    return apply_filters('wutm_media_fonts',$localFonts);
-}
+require_once __DIR__.'/fonts.php';
 
 function wme_fields(): array {
     return [
@@ -52,7 +43,7 @@ function wme_clean(array $input): array {
         $value=is_scalar($input[$key]??null)?$input[$key]:$default;
         if (is_bool($default)) $out[$key]=!empty($input[$key]);
         elseif (is_int($default)) $out[$key]=max($spec[2],min($spec[3],(int)$value));
-        elseif ($key==='font') $out[$key]=isset(wme_fonts()[$value])?$value:'';
+        elseif ($key==='font') $out[$key]=wme_font_id((string)$value)?(string)$value:'';
         elseif ($key==='color') $out[$key]=sanitize_hex_color($value) ?: $default;
         elseif (isset($spec[2])) $out[$key]=isset($spec[2][$value])?$value:$default;
         else $out[$key]=wp_html_excerpt(sanitize_text_field($value),$key==='text'?100:500,'');

@@ -74,6 +74,7 @@ jobs:
           mkdir -p "$STAGE/wu-toolbox-modular"
           rsync -a . "$STAGE/wu-toolbox-modular/" \
             --exclude '.git' --exclude '.github' --exclude 'node_modules' \
+            --include '/modules/media-encoder/fonts/OFL.txt' --exclude '/modules/media-encoder/fonts/*' --exclude 'wutm-fonts' \
             --exclude 'tests' --exclude 'test' --exclude 'work' --exclude 'dist' --exclude '*.log' \
             --exclude 'modules/ecpay-tools/vendor/ecpay-ecommerce-for-woocommerce/vendor/ecpay/sdk/example/' \
             --exclude 'modules/ezpay-invoice/vendor/dennykuo/invoice-porter/demo/'
@@ -84,6 +85,8 @@ jobs:
             echo 'Dashboard contains an embedded webhook credential'
             exit 1
           fi
+          test -z "$(find "$STAGE/wu-toolbox-modular/modules/media-encoder" -type f \( -iname '*.ttf' -o -iname '*.otf' -o -iname '*.ttc' -o -iname '*.woff*' \) -print -quit)"
+          test -f "$STAGE/wu-toolbox-modular/modules/media-encoder/fonts/OFL.txt"
           test -f "$STAGE/wu-toolbox-modular/wu-toolbox-modular.php"
           cd "$STAGE"
           zip -qr "$GITHUB_WORKSPACE/wu-toolbox-modular.zip" wu-toolbox-modular

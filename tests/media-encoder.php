@@ -1,6 +1,7 @@
 <?php
 if(PHP_SAPI!=='cli')exit;
-define('WP_CONTENT_DIR',__DIR__);
+$fontFixture=getenv('WME_TEST_FONT_FILE');
+define('WP_CONTENT_DIR',$fontFixture?dirname($fontFixture):__DIR__);
 function wp_mkdir_p($dir){return mkdir($dir);}
 function wp_slash($value){return $value;}
 function add_option($key,$value,...$args){update_option($key,$value);}
@@ -129,10 +130,18 @@ function wp_generate_attachment_metadata($id,$file){
 }
 if (getenv('WUTM_TEST_IMAGICK')) {
     check(class_exists('Imagick') && Imagick::queryFormats('WEBP'),'Imagick with WebP required');
+    check(is_file($fontFixture)&&hash_file('sha256',$fontFixture)===WME_FONT_SHA256,'Pinned Imagick font fixture');
+    if (!is_dir(wme_font_directory())) mkdir(wme_font_directory());
+    copy($fontFixture,wme_font_directory().'/NotoSansTC.ttf');
+    wme_fonts(true);
     $canvas=wme_canvas(400,300,true);
     $s=wme_profile();
     $s['logo']=50; $s['text']=''; $s['tile']=true; $s['angle']=15;
     $files[50]=fixture_image('logo.png');
+    foreach (['繁體中文臺灣','Sample','繁體中文 Sample 123'] as $sample) {
+        $text=['text'=>$sample,'logo'=>0,'tile'=>false,'angle'=>0]+$s;
+        check(wme_render($canvas->getImageBlob(),$text,true,'png')!==wme_render($canvas->getImageBlob(),$text,false,'png'),'Imagick draws text '.$sample);
+    }
     foreach (['png','webp','jpeg'] as $format) {
         $blob=wme_render($canvas->getImageBlob(),$s,true,$format);
         check(getimagesizefromstring($blob)['mime']==='image/'.$format,'Imagick composite '.$format);

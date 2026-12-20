@@ -62,8 +62,7 @@ function wme_stamp($img,int $w,int $h,array $s,bool $im): void {
     $draw=null;
     $text=$s['text'];
     if ($text!=='') {
-        $font=wme_fonts()[$s['font']]??'';
-        if (!$font || !is_readable($font)) throw new RuntimeException('找不到已授權字型');
+        $font=wme_require_font($s,$im);
         if ($im) {
             $draw=new ImagickDraw();
             $draw->setFont($font);
@@ -135,11 +134,15 @@ function wme_stamp($img,int $w,int $h,array $s,bool $im): void {
     }
 }
 
+function wme_imagick(string $format): bool {
+    return class_exists('Imagick') && Imagick::queryFormats(strtoupper($format)) && apply_filters('wutm_media_imagick',true);
+}
+
 function wme_render(string $bytes,array $s,bool $mark,string $format,bool $preview=false): string {
     [$w,$h]=getimagesizefromstring($bytes);
     if ($w*$h>24000000 || max($w,$h)>12000 || !in_array($format,['jpeg','png','webp'],true)) throw new RuntimeException('不支援的圖片');
     [$icc,$fields]=wme_profiles($bytes);
-    $im=class_exists('Imagick') && Imagick::queryFormats(strtoupper($format)) && apply_filters('wutm_media_imagick',true);
+    $im=wme_imagick($format);
     $img=wme_decode($bytes,$im);
     $orientation=$fields[274]??1;
     if (in_array($orientation,[2,4,5,7],true)) {

@@ -1,6 +1,7 @@
 <?php
 defined('ABSPATH') || exit;
 require_once __DIR__.'/panels.php';
+require_once __DIR__.'/font-admin.php';
 require_once __DIR__.'/jobs.php';
 require_once __DIR__.'/duplicates.php';
 require_once __DIR__.'/single.php';
@@ -53,6 +54,7 @@ function wutm_media_convert_attachment(int $id, bool $delete_original = false, s
         wme_guard($source);
         $preserveMark=($convert || $action==='clean') && !empty($stamp['marked']);
         $mark=$action==='stamp';
+        if ($mark && trim($s['text'])!=='') wme_require_font($s,wme_imagick(substr($mime,6)));
         if ($mark && $snapshot && isset($snapshot['_assets']) && $snapshot['_assets'] !== wme_assets($s,true)) {
             return new WP_Error('asset_changed','工作建立後字型或 Logo 已改變，請重新建立工作');
         }
@@ -157,7 +159,7 @@ function wutm_media_convert_attachment(int $id, bool $delete_original = false, s
             wp_update_post(['ID'=>$id, 'post_mime_type'=>$old_mime]);
             wp_update_attachment_metadata($id, is_array($old_meta ?? null) ? $old_meta : []);
         }
-        return new WP_Error($e instanceof WmeSkipImage ? 'media_skip' : 'media_processing', wme_reason($e));
+        return new WP_Error($e instanceof WmeFontUnavailable ? 'font_missing' : ($e instanceof WmeSkipImage ? 'media_skip' : 'media_processing'), wme_reason($e));
     } finally {
         $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
     }
@@ -189,6 +191,7 @@ function wutm_media_admin_ajax(): void {
             $profile=wme_clean(wp_unslash((array)($_POST['wm']??[])))+wutm_media_settings();
             if ($profile['logo'] && !current_user_can('edit_post',$profile['logo'])) throw new RuntimeException('無法使用此素材');
             $profile['text']=strtr($profile['text'],wme_variables(get_current_user_id()));
+            if (wme_job_input('font_test')==='1') $profile['text']=WME_FONT_TEST;
             $photo=0;
             $recent=get_posts(['post_type'=>'attachment','post_status'=>'inherit','post_mime_type'=>['image/jpeg','image/png','image/webp'],
                 'fields'=>'ids','posts_per_page'=>20,'orderby'=>'ID','order'=>'DESC']);
@@ -289,7 +292,7 @@ function wutm_media_settings_page(): void {
           </div></section></div><p class="wme-footnote">一般讀取僅代表本頁；手動全庫讀取會顯示本次累計，暫停時不是全庫總數。全庫讀取包含非圖片，僅供檢視；清單仍維持分頁。保留原檔的轉換可能增加磁碟占用；「已知節省」是主圖傳輸大小差異，不是磁碟釋放量。</p>
         </section>
         <section id="wme-library" role="tabpanel" aria-labelledby="wme-tab-library" hidden>
-          <div class="wme-toolbar"><div><h2>媒體清單</h2><p class="wme-caption" id="wme-read-at">尚未讀取圖片</p></div><label class="wme-search">搜尋媒體 <input type="search" id="wme-search" placeholder="檔名或標題"></label><label>格式 <select id="wme-format"><option value="">所有圖片</option><option value="ready">可轉換格式（JPEG／PNG）</option><option value="jpeg">JPEG</option><option value="png">PNG</option><option value="webp">WebP</option><option value="gif">GIF</option></select></label><label>浮水印狀態 <select id="wme-state"><option value="">全部狀態</option><option value="current">已套用目前設定</option><option value="stale">已套用，設定已變更</option><option value="clear">已移除或已確認未套用</option><option value="unknown">無處理紀錄</option><option value="check">需確認</option></select></label><button type="button" class="wme-button" id="wme-find">搜尋與篩選</button></div>
+          <div class="wme-toolbar"><div><h2>媒體清單</h2><p class="wme-caption" id="wme-read-at">尚未讀取圖片</p></div><label class="wme-search">搜尋媒體 <input type="search" id="wme-search" placeholder="檔名或標題"></label><label>格式 <select id="wme-format"><option value="">所有圖片</option><option value="ready">可轉換格式（JPEG／PNG）</option><option value="jpeg">JPEG</option><option value="png">PNG</option><option value="webp">WebP</option><option value="gif">GIF</option></select></label><label>浮水印狀態 <select id="wme-state"><option value="">全部狀態</option><option value="current">已套用目前設定</option><option value="stale">已套用，設定已變更</option><option value="clear">已移除或已確認未套用</option><option value="unknown">無處理紀錄</option><option value="check">需確認</option><option value="font">已套印，字型需確認</option></select></label><button type="button" class="wme-button" id="wme-find">搜尋與篩選</button></div>
           <div class="wme-toolbar"><div class="wme-filters"><button type="button" data-filter="all" aria-pressed="true">全部</button><button type="button" data-filter="ready" aria-pressed="false">可轉換</button><button type="button" data-filter="webp" aria-pressed="false">WebP</button></div><div class="wme-actions"><button type="button" class="wme-button" data-load>重新讀取</button><button type="button" class="wme-button" data-scan>手動讀取全庫檔案</button><button type="button" class="wme-button wme-primary" id="wme-batch" disabled>轉換本頁待辦圖片</button></div></div>
           <div class="wme-actions"><label><input type="checkbox" id="wme-all"> 選取本頁圖片</label>
           <label><input type="checkbox" id="wme-across"> 選取目前篩選條件的全部結果</label>

@@ -24,7 +24,30 @@ function wme_panels(array $s): void {
           <label>另存或更新名稱 <input form="wme-save" name="profile" maxlength="40" required value="<?php echo esc_attr($active); ?>"></label>
         </div>
         <p>以新名稱儲存即可新增並啟用設定檔。包含 EXIF 和排除規則。支援媒體庫、區塊編輯器和 WordPress REST 媒體上傳。同時開啟 WebP 轉換時，符合條件的新圖會先套印再輸出 WebP。上傳品牌素材前請勾選略過。</p>
-        <p>預覽取最近可用圖片，不會修改原圖。預設使用內建繁中字型，無須下載。變數可用 {site_name}、{site_domain}、{year}、{author}、{copyright}。多筆排除條件以逗號分隔。</p>
+        <p>預覽取最近可用圖片，不會修改原圖。這裡由伺服器實際套印，可核對正式輸出的字型與字形。變數可用 {site_name}、{site_domain}、{year}、{author}、{copyright}。多筆排除條件以逗號分隔。</p>
+        <?php $fonts=wme_font_candidates(); $available=wme_fonts();
+        $savedFonts=array_column($profiles,'font');
+        $result=isset($_GET['font_result']) && is_string($_GET['font_result']) ? sanitize_key($_GET['font_result']) : '';
+        $messages=wme_font_messages(); ?>
+        <details class="wme-panel" <?php echo !$available || $result ? 'open' : ''; ?>>
+          <summary>管理浮水印字型</summary>
+          <p>文字浮水印需要可供主機使用的字型。你可以沿用網站本機字型、提供合法授權的字型，或下載備用中文字型。Logo 圖片浮水印不需要安裝字型。</p>
+          <?php if (isset($messages[$result])): ?><p role="status"><?php echo esc_html($messages[$result]); ?></p><?php endif; ?>
+          <ul><?php foreach ($fonts as $id=>$font): ?>
+            <li><?php echo esc_html($font['name'].' · '.$font['source'].' · '.($font['file'] && wme_font_usable($font['file'])?'可由主機載入，請核對預覽':'檔案遺失或格式不支援')); ?></li>
+          <?php endforeach; ?></ul>
+          <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" enctype="multipart/form-data">
+            <?php wp_nonce_field('wme_install_font'); ?>
+            <input type="hidden" name="action" value="wme_install_font">
+            <p><button class="wme-button" name="source" value="download">下載並安裝備用中文字型</button> Noto Sans TC <?php echo esc_html(WME_FONT_VERSION); ?> · 11,941,968 位元組 · SIL Open Font License 1.1</p>
+            <p><label>本機字型檔（TTF／OTF，最多 16 MB，仍受主機上傳限制） <input type="file" name="font_file" accept=".ttf,.otf"></label> <button class="wme-button" name="source" value="upload">上傳字型</button></p>
+            <p><button class="wme-button" name="source" value="restore">從 WordPress 更新暫存備份復原</button> 只使用可驗證的舊版 Noto Sans TC 副本。</p>
+          </form>
+          <p>手動安裝可把字型與授權文件放入 <code>wp-content/wutm-fonts</code>。從舊 ZIP 取出的 <code>NotoSansTC.ttf</code> 放入後，原本使用預設字型的設定檔會沿用。</p>
+          <p>備用檔固定取自 <?php echo esc_html(WME_FONT_RELEASE); ?> 中的字型。<a href="<?php echo esc_url(WME_FONT_URL); ?>">下載來源</a> · <a href="<?php echo esc_url(plugins_url('fonts/OFL.txt',__FILE__)); ?>">授權文件</a></p>
+          <p>SHA-256 <code><?php echo esc_html(WME_FONT_SHA256); ?></code></p>
+          <p>搬站或備份時請一併保存字型目錄、授權、資料庫中的設定檔與字型識別、原圖備份檔及還原金鑰。搬站後請重新測試預覽。</p>
+        </details>
         <div class="wme-studio"><div>
       <?php else: ?>
         <h2>EXIF 隱私</h2>
@@ -35,11 +58,16 @@ function wme_panels(array $s): void {
         <?php if (is_array($spec[2]??null)):
             $choices=$spec[2];
             if ($key==='font') {
-                $fonts=array_keys(wme_fonts());
-                $choices=[''=>'內建 Noto Sans TC']+array_combine($fonts,$fonts);
+                $choices=[''=>isset($available['']) ? '預設 · '.basename($available['']) : '預設字型 · 尚未安裝'];
+                foreach ($fonts as $id=>$font) {
+                    $choices[$id]=$font['name'].' · '.$font['source'].($font['file'] && wme_font_usable($font['file'])?'':'（不相容或遺失）');
+                }
+                foreach (array_merge($savedFonts,[$value]) as $savedId) {
+                    if (is_string($savedId) && $savedId!=='' && !isset($choices[$savedId])) $choices[$savedId]=$savedId.'（遺失或不相容）';
+                }
             } ?>
             <select form="wme-save" name="wm[<?php echo esc_attr($key); ?>]">
-            <?php foreach ($choices as $k=>$label): ?><option value="<?php echo esc_attr($k); ?>" <?php echo $value===$k?'selected':''; ?>><?php echo esc_html($label); ?></option><?php endforeach; ?>
+            <?php foreach ($choices as $k=>$label): ?><option value="<?php echo esc_attr($k); ?>" <?php echo $value===$k?'selected':''; ?> <?php if ($key==='font' && $k!==$value && $k!=='' && !in_array($k,$savedFonts,true) && (!isset($available[$k]) || !wme_font_usable($available[$k]))) echo 'disabled'; ?>><?php echo esc_html($label); ?></option><?php endforeach; ?>
             </select>
         <?php else: ?>
             <input form="wme-save" name="wm[<?php echo esc_attr($key); ?>]"
@@ -49,7 +77,7 @@ function wme_panels(array $s): void {
         <?php endif; ?></label>
       <?php endforeach; ?>
       <?php if ($group==='stamp'): ?>
-        </div><aside><h3>即時預覽</h3><img id="wme-preview" alt="浮水印預覽" hidden><p id="wme-hint" role="status"></p></aside></div>
+        </div><aside><h3>伺服器套印預覽</h3><button type="button" class="wme-button" id="wme-font-test">測試繁體中文與英文</button><p>請核對預覽文字。字型可載入時，仍可能缺少個別字形。</p><img id="wme-preview" alt="浮水印預覽" hidden><p id="wme-hint" role="status"></p></aside></div>
       <?php endif; ?>
       <button class="wme-button wme-primary" type="submit" form="wme-save">儲存全部設定</button>
       </div>

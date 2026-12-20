@@ -17,12 +17,12 @@
   dim.insertBefore(group,dim.lastElementChild);
  }
  let previewTimer,revision=0;
- function preview(){
+ function preview(testFont=false){
   const current=++revision;
   clearTimeout(previewTimer);
   previewTimer=setTimeout(async()=>{
    const hint=$('#wme-hint'),img=$('#wme-preview');
-   const data=new FormData(form);data.set('action','wutm_media_admin');data.set('nonce',cfg.nonce);data.set('operation','preview');
+   const data=new FormData(form);data.set('action','wutm_media_admin');data.set('nonce',cfg.nonce);data.set('operation','preview');if(testFont===true)data.set('font_test','1');
    try {
     const response=await fetch(cfg.url,{method:'POST',credentials:'same-origin',cache:'no-store',body:data});
     const result=await response.json();
@@ -31,6 +31,7 @@
     const url='data:image/png;base64,'+result.data.image;
     if(current!==revision)return;
     img.src=url;img.hidden=false;hint.textContent=result.data.photo?'最近圖片 #'+result.data.photo+' · 僅預覽，未修改圖片':'沒有可預覽的照片，使用示意底圖';
+    if(testFont===true)hint.textContent='測試文字已渲染，請確認繁體中文與英文的字形。';
    }catch(e){if(current===revision){img.hidden=true;hint.textContent=e.message;}}
   },400);
  }
@@ -42,7 +43,8 @@
   }
   preview();
  });
- $('#wme-stamp').addEventListener('input',preview);
+ $('#wme-stamp').addEventListener('input',()=>preview());
+ $('#wme-font-test').addEventListener('click',()=>preview(true));
  $('#wme-all').addEventListener('change',e=>root.querySelectorAll('[data-wme-id]').forEach(box=>box.checked=e.target.checked));
  $('#wme-run').addEventListener('click',()=>{
   const ids=Array.from(root.querySelectorAll('[data-wme-id]:checked'),box=>Number(box.dataset.wmeId));
@@ -145,7 +147,7 @@
   }catch(e){message(e.message+' 已保留成功讀取的統計；可繼續重試。',true);}
   finally{scanning=false;loading=false;$('#wme-scan-label').textContent='已讀取 '+scanState.totals.count+' 個檔案'+(scanState.complete?' · 已完成':' · 已暫停（未完成）');draw();}
  }
- const labels={current:'已套用目前設定',stale:'已套用，設定已變更',clear:'已移除或確認未套用',unknown:'無處理紀錄',check:'檔案變動或舊紀錄需確認'};
+ const labels={current:'已套用目前設定',stale:'已套用，設定已變更',clear:'已移除或確認未套用',unknown:'無處理紀錄',check:'檔案變動或舊紀錄需確認',font:'已套印，字型需確認'};
  const backupLabels={indexed:'已記錄備份（待驗證）',none:'無備份紀錄',missing:'備份遺失'};
  const work={batch:{},scan:{}};
  let searchActive=false;
@@ -180,7 +182,7 @@
   const label={collect:'建立選取清單',ready:'待確認',run:'處理中',done:'已完成',cancelled:'已取消'};
   $('#wme-job-label').textContent=(label[state.phase]||'')+(state.paused?' · 已暫停':'')+
    ' · '+(state.all?'全部符合條件':'手動勾選')+' · 總數 '+total+' · 成功 '+(counts.success||0)+' · 略過 '+(counts.skipped||0)+
-   ' · 失敗 '+failed+(state.phase==='cancelled'?' · 取消 '+(outstanding+(counts.cancelled||0)):' · 剩餘 '+outstanding);
+   ' · 失敗 '+failed+(state.phase==='cancelled'?' · 取消 '+(outstanding+(counts.cancelled||0)):' · 剩餘 '+outstanding)+(state.notice?' · '+state.notice:'');
   $('#wme-progress').value=total?Math.round(100*(total-outstanding-(counts.cancelled||0))/total):0;
   if(state.errors){
    const list=$('#wme-job-results');
@@ -327,6 +329,7 @@
  root.querySelector('form').addEventListener('submit',e=>{if(scanning){e.preventDefault();message('請先停止讀取，再儲存設定。',true);}});
  const params=new URLSearchParams(location.search);
  if(params.has('updated'))go('settings');
+ else if(params.get('tab')==='stamp')go('stamp');
  else if(params.get('tab')==='library'){go('library');load(0,'reset','images');}
  controls();
 })();

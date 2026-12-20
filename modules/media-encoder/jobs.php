@@ -73,7 +73,7 @@ function wme_run_media_task(int $id, string $operation, ?array $snapshot=null): 
     }
     $result=wutm_media_convert_attachment($id,false,$operation,$snapshot);
     $code=is_wp_error($result)?$result->get_error_code():'';
-    $status=$code===''?'success':(in_array($code,['same','excluded','media_format','media_skip'],true)?'skipped':'failed');
+    $status=$code===''?'success':(in_array($code,['same','excluded','media_format','media_skip','font_missing'],true)?'skipped':'failed');
     $message=$code===''?'處理完成':$result->get_error_message();
     if ($code!=='media_busy' && current_user_can('edit_post',$id)) {
         wme_attempt($id,$operation,$status,$message);
@@ -85,6 +85,20 @@ function wme_run_media_task(int $id, string $operation, ?array $snapshot=null): 
 function wme_batch_step(int $owner, array &$job): void {
     global $wpdb;
     $table=wme_work_table();
+    if ($job['action']==='stamp' && trim($job['settings']['text'])!=='') {
+        try {
+            $font=wme_require_font($job['settings']);
+            $expected=$job['settings']['_assets']['font']??'';
+            if ($expected && !hash_equals($expected,wme_font_digest($font,true))) {
+                throw new WmeFontUnavailable('字型與這批工作建立時不同。請復原原字型後繼續，或取消並用新設定建立工作');
+            }
+        } catch (WmeFontUnavailable $error) {
+            $job['paused']=true;
+            $job['notice']=$error->getMessage();
+            return;
+        }
+    }
+    unset($job['notice']);
     if ($job['phase']==='collect') {
         $ids=wme_find_media($job['filter'],$job['cursor'],40,$job['ceiling']);
         foreach ($ids as $id) {
@@ -129,6 +143,7 @@ function wme_jobs_ajax(): void {
             if ($kind==='batch' && !$all && !$selected) throw new RuntimeException('請先選取圖片');
             $settings=$kind==='batch'?wme_profile():[];
             if ($kind==='batch') {
+                if ($action==='stamp' && trim($settings['text'])!=='') wme_require_font($settings);
                 $settings['_assets']=wme_assets($settings,true);
                 $settings['_variables']=wme_variables(0);
                 unset($settings['_variables']['{author}']);
@@ -169,7 +184,7 @@ function wme_jobs_ajax(): void {
         }
         if ($job) {
             if (!in_array($command,['status','results','references'],true)) update_option($key,$job,false);
-            $output=['token'=>$job['token'],'phase'=>$job['phase'],'paused'=>$job['paused'],'all'=>$job['all'],'visited'=>$job['visited'],'hashed'=>$job['hashed']??0,'cursor'=>$job['cursor']];
+            $output=['token'=>$job['token'],'phase'=>$job['phase'],'paused'=>$job['paused'],'notice'=>$job['notice']??'','all'=>$job['all'],'visited'=>$job['visited'],'hashed'=>$job['hashed']??0,'cursor'=>$job['cursor']];
             if ($kind==='batch') {
                 $output['counts']=$wpdb->get_results($wpdb->prepare("SELECT status,COUNT(*) AS qty FROM $table WHERE owner=%d AND kind='batch' GROUP BY status",$owner),ARRAY_A);
                 $after=absint(wme_job_input('after'));

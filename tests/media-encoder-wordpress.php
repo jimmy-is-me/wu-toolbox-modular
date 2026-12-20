@@ -43,6 +43,7 @@ wme_assert(!file_exists($source)&&file_exists($new)&&strpos(basename($new),'-sca
 wme_assert($meta['file']===_wp_relative_upload_path($new),'Real scaled path remains consistent');
 foreach($old['sizes'] as $size)wme_assert(!file_exists(dirname($source).'/'.$size['file']),'Confirmed replacement removes old thumbnails after success');
 wme_assert(wp_get_image_mime($new)==='image/webp'&&!empty($meta['sizes']),'Scaled WebP and thumbnail metadata remain valid');
+require __DIR__.'/media-fonts.php';
 require dirname(__DIR__).'/tests/media-studio.php';
 require __DIR__.'/media-workflows.php';
 WP_CLI::success('Real WordPress + GD: new thumbnails, attachment paths, original retention, metadata rollback and scaled replacement passed.');

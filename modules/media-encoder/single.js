@@ -1,7 +1,7 @@
 (() => {
     const cfg = window.wmeSingle;
     if (!cfg) return;
-    const labels = {current:'已套用目前設定',stale:'已套用，設定已變更',clear:'已移除或已確認未套用',unknown:'無處理紀錄',check:'檔案已變動或舊紀錄需確認'};
+    const labels = {current:'已套用目前設定',stale:'已套用，設定已變更',clear:'已移除或已確認未套用',unknown:'無處理紀錄',check:'檔案已變動或舊紀錄需確認',font:'已套印，原字型需確認'};
     const backups = {indexed:'有備份，操作時驗證',missing:'備份檔遺失',none:'尚無原圖備份紀錄'};
     const pending = new Set();
     const tasks = {stamp:'套用或重套浮水印',convert:'轉換 WebP',remove:'移除浮水印',restore:'還原原圖'};

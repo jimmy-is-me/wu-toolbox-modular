@@ -26,7 +26,7 @@ function wme_signature(array &$s,int $author,bool $mark,string $format): string 
     if ($mark) {
         $logo=$s['logo']?wutm_media_local_file((string)get_attached_file($s['logo'])):'';
         if ($logo) { wme_guard($logo); $assets[]=hash_file('sha256',$logo); }
-        $font=wme_fonts()[$s['font']]??'';
+        $font=$s['text']!==''?(wme_fonts()[$s['font']]??''):'';
         if ($font && is_readable($font)) $assets[]=hash_file('sha256',$font);
     }
     unset($s['profiles'],$s['disabled_sizes']);
@@ -83,9 +83,17 @@ function wme_upload($upload) {
         [$parent,$reason]=wme_upload_origin();
         $mark=$s['auto'] && $reason==='';
         if ($s['auto'] && !$mark) $GLOBALS['wme_attempts'][$source]=['skipped','略過浮水印：'.$reason];
+        $format=$convert?'webp':substr($upload['type'],6);
+        if ($mark && trim(strtr($s['text'],wme_variables(get_current_user_id())))!=='') {
+            try { wme_require_font($s,wme_imagick($format)); }
+            catch (WmeFontUnavailable $error) {
+                $mark=false;
+                $GLOBALS['wme_attempts'][$source]=['skipped',$error->getMessage()];
+                wme_log(0,'上傳',$error->getMessage());
+            }
+        }
         if (!$convert && !$resize && !$mark && !$s['privacy']) return $upload;
         if (wme_excluded($s,0,$parent,$source)) { $GLOBALS['wme_attempts'][$source]=['skipped','符合排除條件']; return $upload; }
-        $format=$convert?'webp':substr($upload['type'],6);
         $ref=wme_backup($source);
         $profile=$s;
         $signature=wme_signature($s,get_current_user_id(),$mark,$format);
@@ -108,6 +116,7 @@ function wme_upload($upload) {
 }
 
 function wme_reason(Throwable $e): string {
+    if ($e instanceof WmeFontUnavailable) return $e->getMessage();
     return $e instanceof RuntimeException && preg_match('/^[\p{Han}A-Za-z0-9 、]+$/u',$e->getMessage())
         ? $e->getMessage() : '處理失敗，請檢查格式、字型、函式庫與備份空間';
 }

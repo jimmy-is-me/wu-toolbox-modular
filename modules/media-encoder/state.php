@@ -8,16 +8,16 @@ function wme_file_stat(string $path): array {
     return $stat ? [$stat['size'], $stat['mtime'], $stat['ctime'], $stat['ino']] : [];
 }
 
-function wme_assets(array $profile, bool $verify): array {
+function wme_assets(array $profile, bool $verify, bool $cached=false): array {
     $logo = !empty($profile['logo']) ? wutm_media_local_file((string)get_attached_file($profile['logo'])) : '';
     $font = $profile['text'] !== '' ? (wme_fonts()[$profile['font']] ?? '') : '';
-    return array_map(static function ($file) use ($verify) {
+    return array_map(static function ($file) use ($verify,$cached) {
         if (!$file || !is_readable($file)) return null;
-        return $verify ? hash_file('sha256', $file) : wme_file_stat($file);
+        return $verify ? wme_font_digest($file,!$cached) : wme_file_stat($file);
     }, ['logo'=>$logo, 'font'=>$font]);
 }
 
-function wme_mark_key(array $profile, int $author, bool $verify = false): string {
+function wme_mark_key(array $profile, int $author, bool $verify = false, bool $cached=false): string {
     $profile['text'] = strtr($profile['text'], ($profile['_variables']??[])+wme_variables($author));
     $keys = ['text','logo','scale','opacity','angle','tile','margin'];
     if ($profile['text'] !== '') $keys = array_merge($keys, ['font','size','color','shadow','stroke']);
@@ -28,7 +28,7 @@ function wme_mark_key(array $profile, int $author, bool $verify = false): string
     }
     $values=array_intersect_key($profile,array_flip($keys));
     ksort($values);
-    return hash('sha256', serialize([$values, wme_assets($profile, $verify)]));
+    return hash('sha256', serialize([$values, wme_assets($profile, $verify,$cached)]));
 }
 
 function wme_record_state(string $file, string $signature, bool $mark, array $profile, int $author): array {
@@ -50,7 +50,17 @@ function wme_state(int $id, string $file, ?array $profile = null): array {
     if (!empty($stamp['digest'])) {
         if (wme_file_changed($file,$stamp) || (!empty($stamp['marked']) && empty($stamp['mark_key']) && empty($stamp['legacy_verified']))) $status='check';
         elseif (!$stamp['marked']) $status='clear';
-        else $status=($stamp['mark_key']??'') === wme_mark_key($profile ?? wme_profile(),(int)get_post_field('post_author',$id)) ? 'current' : 'stale';
+        else {
+            $profile=$profile ?? wme_profile();
+            $author=(int)get_post_field('post_author',$id);
+            $font=wme_fonts()[$profile['font']]??'';
+            if (trim($profile['text'])!=='' && (!$font || !wme_font_usable($font))) $status='font';
+            else {
+                $same=($stamp['mark_key']??'')===wme_mark_key($profile,$author);
+                if (!$same && !empty($stamp['mark_verified'])) $same=$stamp['mark_verified']===wme_mark_key($profile,$author,true,true);
+                $status=$same?'current':'stale';
+            }
+        }
     }
     $backup = is_array($master) && !empty($master['token']) && preg_match('/^[a-f0-9]{48}$/D',$master['token']);
     $present = $backup && is_file(wme_archive_path($master['token'],false));

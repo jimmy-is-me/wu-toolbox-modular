@@ -15,6 +15,9 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y php8.3-cli php8.3-imagick php8.3-gd
+          export WME_TEST_FONT_FILE="$RUNNER_TEMP/wme-font-fixture.ttf"
+          curl --fail --silent --show-error --proto "=https" https://raw.githubusercontent.com/jimmy-is-me/wu-toolbox-modular/e1b7b0d8d5d371bd6387fa31997ff7286beeda4e/modules/media-encoder/fonts/NotoSansTC.ttf -o "$WME_TEST_FONT_FILE"
+          echo "864727d210d54f2537bbe23b3a839436c3992af72de9322af5270897246bd44f  $WME_TEST_FONT_FILE" | sha256sum -c -
           WUTM_TEST_IMAGICK=1 WUTM_REQUIRE_GD=1 /usr/bin/php8.3 tests/media-encoder.php
   validate:
     runs-on: ubuntu-latest
@@ -112,6 +115,9 @@ jobs:
           php "$RUNNER_TEMP/wutm-wp-cli.phar" core download --version=6.8.3 --path="$RUNNER_TEMP/wutm-media-wp"
           php "$RUNNER_TEMP/wutm-wp-cli.phar" config create --path="$RUNNER_TEMP/wutm-media-wp" --dbname=wci_fixture --dbprefix=wme_wp_ --dbhost=127.0.0.1 --dbuser=root --dbpass=fixture-only --skip-check
           php "$RUNNER_TEMP/wutm-wp-cli.phar" core install --path="$RUNNER_TEMP/wutm-media-wp" --url=https://media.example.test --title="Media fixture" --admin_user=fixture --admin_password=fixture-only --admin_email=fixture@example.test --skip-email
+          export WME_TEST_FONT_FILE="$RUNNER_TEMP/wme-font-fixture.ttf"
+          curl --fail --silent --show-error --proto "=https" https://raw.githubusercontent.com/jimmy-is-me/wu-toolbox-modular/e1b7b0d8d5d371bd6387fa31997ff7286beeda4e/modules/media-encoder/fonts/NotoSansTC.ttf -o "$WME_TEST_FONT_FILE"
+          echo "864727d210d54f2537bbe23b3a839436c3992af72de9322af5270897246bd44f  $WME_TEST_FONT_FILE" | sha256sum -c -
           php "$RUNNER_TEMP/wutm-wp-cli.phar" eval-file "$GITHUB_WORKSPACE/tests/media-encoder-wordpress.php" --path="$RUNNER_TEMP/wutm-media-wp" --user=fixture
           php "$RUNNER_TEMP/wutm-wp-cli.phar" eval-file "$GITHUB_WORKSPACE/tests/media-safe-cleaner-wordpress.php" --path="$RUNNER_TEMP/wutm-media-wp" --user=fixture
           php "$RUNNER_TEMP/wutm-wp-cli.phar" eval-file "$GITHUB_WORKSPACE/tests/chunk-upload-wordpress.php" --path="$RUNNER_TEMP/wutm-media-wp" --user=fixture
