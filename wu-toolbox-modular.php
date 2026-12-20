@@ -3,7 +3,7 @@
  * Plugin Name: Wu Toolbox Modular
  * Plugin URI: https://wumetax.com/
  * Description: Wu Toolbox 的按需載入模組化版本。每項功能獨立，只有啟用後才會載入。
- * Version: 4.6.1
+ * Version: 4.6.2
  * Author: Wumetax 末特數位科技
  * Author URI: https://wumetax.com/
  * License: GPL-2.0-or-later
@@ -14,7 +14,7 @@
 defined('ABSPATH') || exit;
 
 define('WUTM_FILE', __FILE__);
-define('WUTM_VERSION', '4.6.1');
+define('WUTM_VERSION', '4.6.2');
 define('WUTM_PATH', plugin_dir_path(__FILE__));
 define('WUTM_URL', plugin_dir_url(__FILE__));
 
@@ -171,6 +171,13 @@ add_action('wp_ajax_wutm_toggle_module', function () {
         if (is_wp_error($installed)) wp_send_json_error(['message' => $installed->get_error_message()], 400);
     }
 
+    if ($key==='media-encoder' && $enable && !wutm_is_enabled($key)
+        && get_option(wutm_module_option($key),null)===null
+        && get_option('wumetax_module_media_encoder',null)===null
+        && get_option('wutm_media_history',null)===null
+        && get_option('wutm_media_recent',null)===null) {
+        add_option('wutm_media_encoder_settings',['webp_enabled'=>true,'replace_original'=>false],'',false);
+    }
     update_option(wutm_module_option($key), $enable ? 1 : 0, false);
     if (!$enable) {
         foreach (wutm_modules() as $dependent_key => $dependent_module) {

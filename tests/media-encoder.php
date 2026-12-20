@@ -44,6 +44,9 @@ function wp_update_post($post,$error=false){if($GLOBALS['updateFail'])return new
 function update_post_meta($id,$key,$value){$GLOBALS['postMeta'][$id][$key]=$value;}
 function get_post_meta($id,$key,...$args){return $GLOBALS['postMeta'][$id][$key]??'';}
 function get_the_title($id){return '商品與品牌 '.$id;}
+function wp_get_attachment_url($id){return get_attached_file($id);}
+function _wp_relative_upload_path($file){return basename($file);}
+function add_post_meta($id,$key,$value,...$args){$GLOBALS['postMeta'][$id][$key][]=$value;}
 function wp_get_attachment_image_url($id,$size){return false;}
 function get_edit_post_link($id,...$args){return 'https://example.test/wp-admin/post.php?post='.$id;}
 function current_time($format){return '2026-10-17 12:00:00';}
@@ -72,9 +75,10 @@ function wp_add_inline_script($name,$value,...$args){$GLOBALS['inline'][$name]=$
 function get_intermediate_image_sizes(){return ['thumbnail','medium','catalog_card'];}
 function size_format($n){return number_format($n/1024,1).' KB';}
 function add_submenu_page(...$args){}
-class MediaDB {public $prefix='wp_',$posts='wp_posts',$last_error='',$queries=[],$locked=true,$ids=[];
+class MediaDB {public $prefix='wp_',$posts='wp_posts',$postmeta='wp_postmeta',$last_error='',$queries=[],$locked=true,$ids=[];
  function prepare($sql,...$args){$i=0;return preg_replace_callback('/%[ds]/',function($m)use($args,&$i){$v=$args[$i++];return $m[0]==='%d'?(int)$v:"'".str_replace("'","''",$v)."'";},$sql);}
- function get_var($sql){$this->queries[]=$sql;return strpos($sql,'GET_LOCK')!==false?($this->locked?'1':'0'):'1';}
+ function esc_like($value){return addcslashes($value,'_%');}
+ function get_var($sql){$this->queries[]=$sql;return strpos($sql,'GET_LOCK')!==false?($this->locked?'1':'0'):null;}
  function get_col($sql){$this->queries[]=$sql;return $this->ids;}
 }
 $wpdb=new MediaDB;$_wp_additional_image_sizes=['catalog_card'=>['width'=>640,'height'=>480,'crop'=>true]];

@@ -99,7 +99,7 @@ function wutm_modules(): array {
         'discord-notifications' => ['name' => 'Discord 通知工具', 'description' => '將新訂單與訂單狀態變動傳到 Discord。啟用前請確認頻道成員有權查看通知內容。', 'search_keywords' => 'WooCommerce', 'group' => '電商工具', 'icon' => '🔔', 'requires' => 'woocommerce', 'settings_page' => 'wu-discord-notifications'],
         'order-status-manager' => ['name' => '訂單狀態管理', 'description' => '新增、改名或停用訂單狀態。要把既有訂單移至另一個狀態，請用「訂單狀態遷移工具」。', 'group' => '電商工具', 'icon' => '🏷️', 'requires' => 'woocommerce', 'settings_page' => 'wu-order-status-manager'],
         'order-bulk-actions-manager' => ['name' => '訂單批次操作管理', 'description' => '選擇後台訂單列表要顯示哪些批次操作，支援傳統訂單與 HPOS。調整選單不會批次修改訂單。', 'group' => '電商工具', 'icon' => '🎛️', 'requires' => 'woocommerce', 'settings_page' => 'wu-order-bulk-actions-manager'],
-        'media-encoder' => ['name' => '媒體編碼器', 'description' => '調整圖片尺寸、轉 WebP、清除 EXIF 或套用浮水印。新圖自動套印需同時開啟格式轉換和自動套印。', 'search_keywords' => 'Logo', 'group' => '媒體工具', 'icon' => '🎬'],
+        'media-encoder' => ['name' => '媒體編碼器', 'description' => '調整圖片尺寸、轉 WebP、清除 EXIF 或套用浮水印。媒體庫可處理單張圖片，批次面板可保存工作進度並檢查重複檔案。', 'search_keywords' => 'Logo', 'group' => '媒體工具', 'icon' => '🎬'],
         'moving-mode' => ['name' => '維護模式', 'description' => '維護網站時讓訪客看到維護頁面。請用無痕視窗確認，施工完成後記得關閉。', 'group' => '效能優化', 'icon' => '🚧'],
         'post-optimization' => ['name' => '文章瀏覽及目錄', 'description' => '查看文章瀏覽量及熱門文章，或依標題建立內嵌及動態島目錄。目錄沒出現時先檢查標題數量。', 'group' => '內容管理', 'icon' => '👁️'],
         'revision-manager' => ['name' => '版本管理', 'description' => '設定每篇文章及頁面保留幾份修訂版本。清理舊版本前，請確認不再需要還原這些內容。', 'group' => '內容管理', 'icon' => '🗂️'],

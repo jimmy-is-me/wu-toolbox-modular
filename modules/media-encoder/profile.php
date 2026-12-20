@@ -2,11 +2,14 @@
 defined('ABSPATH') || exit;
 
 function wme_fonts(): array {
+    static $localFonts;
+    if ($localFonts!==null) return apply_filters('wutm_media_fonts',$localFonts);
     $fonts=[''=>__DIR__.'/fonts/NotoSansTC.ttf'];
     foreach (glob(WP_CONTENT_DIR.'/wutm-fonts/*') ?: [] as $path) {
         if (preg_match('/\.(ttf|otf)$/iD',$path) && is_file($path) && is_readable($path)) $fonts[basename($path)]=$path;
     }
-    return apply_filters('wutm_media_fonts',$fonts);
+    $localFonts=$fonts;
+    return apply_filters('wutm_media_fonts',$localFonts);
 }
 
 function wme_fields(): array {
@@ -75,7 +78,7 @@ function wme_variables(int $author): array {
 function wme_excluded(array $s,int $id,int $parent,string $file): bool {
     $values=static function($v){return preg_split('/[,，\s]+/u',$v,-1,PREG_SPLIT_NO_EMPTY);};
     $protected=[(int)get_theme_mod('custom_logo'),(int)get_option('site_icon')];
-    foreach ($s['profiles']??[] as $profile) $protected[]=(int)$profile['logo'];
+    foreach ($s['profiles']??[] as $profile) $protected[]=(int)($profile['logo']??0);
     if ($id && (in_array($id,$protected,true) || in_array($id,array_map('intval',$values($s['ids'])),true))) return true;
     foreach ($values($s['names']) as $part) if (stripos(basename($file),$part)!==false) return true;
     $size=getimagesize($file);

@@ -13,10 +13,10 @@ function wme_key(): string {
     return hex2bin($key);
 }
 
-function wme_archive_path(string $token): string {
+function wme_archive_path(string $token, bool $create = true): string {
     if (!preg_match('/^[a-f0-9]{48}$/D', $token)) throw new RuntimeException('備份識別錯誤');
     $dir = defined('WUTM_MEDIA_PRIVATE_DIR') ? WUTM_MEDIA_PRIVATE_DIR : wp_get_upload_dir()['basedir'].'/wutm-vault';
-    if (!is_dir($dir) && !wp_mkdir_p($dir)) throw new RuntimeException('無法建立備份目錄');
+    if ($create && !is_dir($dir) && !wp_mkdir_p($dir)) throw new RuntimeException('無法建立備份目錄');
     return rtrim($dir, '/\\').'/'.$token.'.bin';
 }
 
@@ -55,18 +55,20 @@ function wme_ensure_backup(int $id, string $path): array {
     return $ref;
 }
 
+class WmeSkipImage extends RuntimeException {}
+
 function wme_guard(string $path): void {
     $size = @getimagesize($path);
     if (!$size || !in_array($size[2],[IMAGETYPE_JPEG,IMAGETYPE_WEBP,IMAGETYPE_PNG,IMAGETYPE_GIF],true)
         || filesize($path)>16777216 || max($size[0],$size[1])>12000 || $size[0]*$size[1]>24000000
-        || !wutm_media_has_memory($path)) throw new RuntimeException('格式不支援或超過安全容量');
+        || !wutm_media_has_memory($path)) throw new WmeSkipImage('格式不支援或超過安全容量');
     $data = file_get_contents($path);
     $type=$size[2];
     if (($type===IMAGETYPE_PNG && strpos($data,'acTL')!==false)
         || ($type===IMAGETYPE_WEBP && strpos($data,'ANIM')!==false)
         || ($type===IMAGETYPE_GIF && !wme_single_gif($data))
         || ($type===IMAGETYPE_JPEG && ($size['channels']??3)===4))
-        throw new RuntimeException('略過動畫、CMYK 或無法確認的圖片');
+        throw new WmeSkipImage('略過動畫、CMYK 或無法確認的圖片');
 }
 
 function wme_log(int $id,string $action,string $result): void {

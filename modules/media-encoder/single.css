@@ -1,0 +1,5 @@
+.wme-single { margin-block: 8px; overflow-wrap: anywhere; }
+.wme-single .button { margin: 3px 6px 3px 0; }
+.wme-single details { margin-block: 6px; }
+.wme-single summary { cursor: pointer; }
+.wme-single details a { display: inline-block; padding: 4px 0; }

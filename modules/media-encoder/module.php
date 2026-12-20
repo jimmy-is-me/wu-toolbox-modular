@@ -79,55 +79,6 @@ require_once __DIR__.'/pipeline.php';
 // ==========================================
 // 單一圖片手動轉換功能 (Media Edit 頁面)
 // ==========================================
-add_action('attachment_submitbox_misc_actions', 'wutm_add_manual_convert_button');
-function wutm_add_manual_convert_button() {
-    global $post;
-    // 只允許 JPEG/PNG 顯示按鈕
-    $allowed_mimes = ['image/jpeg', 'image/png'];
-    if (!in_array($post->post_mime_type, $allowed_mimes, true)) return;
-
-    $status = wutm_media_get_system_status();
-    if (!$status['supported']) return;
-    ?>
-    <div class="misc-pub-section">
-        <button type="button" class="button button-secondary" id="wutm-convert-btn" style="width:100%; text-align:center;">
-            <span class="dashicons dashicons-image-filter" style="margin-top:4px;"></span> 轉換為 WebP 並取代
-        </button>
-        <span id="wutm-convert-status" style="display:none; color:#2271b1; margin-top:5px; text-align:center; display:block;"></span>
-        <script>
-        jQuery(document).ready(function($) {
-            $('#wutm-convert-btn').on('click', function(e) {
-                e.preventDefault();
-                if(!confirm('這將會把此圖片轉換為 WebP，並刪除舊的原始檔與縮圖。確定要繼續嗎？')) return;
-
-                var btn = $(this);
-                var status = $('#wutm-convert-status');
-                btn.prop('disabled', true);
-                status.text('處理中，請稍候...').show();
-
-                $.post(ajaxurl, {
-                    action: 'wutm_convert_single_webp',
-                    attachment_id: <?php echo intval($post->ID); ?>,
-                    _ajax_nonce: '<?php echo wp_create_nonce('wutm_convert_single_' . $post->ID); ?>'
-                }, function(res) {
-                    if(res.success) {
-                        status.css('color', 'green').text('轉換成功！頁面即將重整...');
-                        setTimeout(function(){ location.reload(); }, 1500);
-                    } else {
-                        status.css('color', 'red').text('錯誤: ' + (res.data || '轉換失敗'));
-                        btn.prop('disabled', false);
-                    }
-                }).fail(function() {
-                    status.css('color', 'red').text('發生未知的伺服器錯誤。');
-                    btn.prop('disabled', false);
-                });
-            });
-        });
-        </script>
-    </div>
-    <?php
-}
-
 add_action('wp_ajax_wutm_convert_single_webp', 'wutm_ajax_convert_single_webp');
 function wutm_ajax_convert_single_webp() {
     $post_id = isset($_POST['attachment_id']) ? intval($_POST['attachment_id']) : 0;
@@ -155,13 +106,14 @@ function wutm_media_sizes(): array {
 }
 
 add_filter('intermediate_image_sizes_advanced', function ($sizes) {
-    $disabled = (array) (wutm_media_settings()['disabled_sizes'] ?? []);
+    $disabled = (array) ($GLOBALS['wme_generated_settings']['disabled_sizes'] ?? wutm_media_settings()['disabled_sizes'] ?? []);
     foreach ($disabled as $size) unset($sizes[$size]);
     return $sizes;
 });
 
 add_filter('big_image_size_threshold', function ($threshold) {
-    return in_array('scaled', (array) (wutm_media_settings()['disabled_sizes'] ?? []), true) ? false : $threshold;
+    if (!empty($GLOBALS['wme_generated_settings']['restore'])) return false;
+    return in_array('scaled', (array) ($GLOBALS['wme_generated_settings']['disabled_sizes'] ?? wutm_media_settings()['disabled_sizes'] ?? []), true) ? false : $threshold;
 });
 
 add_action('admin_menu', function () {

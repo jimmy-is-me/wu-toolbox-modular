@@ -4,6 +4,7 @@ require_once __DIR__.'/archive.php';
 require_once __DIR__.'/profile.php';
 require_once __DIR__.'/metadata.php';
 require_once __DIR__.'/render.php';
+require_once __DIR__.'/state.php';
 
 function wme_output(string $source,string $data,string $format): string {
     $dir=dirname($source);
@@ -20,7 +21,7 @@ function wme_output(string $source,string $data,string $format): string {
 }
 
 function wme_signature(array &$s,int $author,bool $mark,string $format): string {
-    $s['text']=strtr($s['text'],wme_variables($author));
+    $s['text']=strtr($s['text'],($s['_variables']??[])+wme_variables($author));
     $assets=[];
     if ($mark) {
         $logo=$s['logo']?wutm_media_local_file((string)get_attached_file($s['logo'])):'';
@@ -81,20 +82,26 @@ function wme_upload($upload) {
         $resize=$s['resize_enabled'] && (($s['max_width'] && $w>$s['max_width']) || ($s['max_height'] && $h>$s['max_height']));
         [$parent,$reason]=wme_upload_origin();
         $mark=$s['auto'] && $reason==='';
-        if ($s['auto'] && !$mark) wme_log(0,'上傳','略過浮水印：'.$reason);
+        if ($s['auto'] && !$mark) $GLOBALS['wme_attempts'][$source]=['skipped','略過浮水印：'.$reason];
         if (!$convert && !$resize && !$mark && !$s['privacy']) return $upload;
-        if (wme_excluded($s,0,$parent,$source)) { wme_log(0,'上傳','符合排除條件'); return $upload; }
+        if (wme_excluded($s,0,$parent,$source)) { $GLOBALS['wme_attempts'][$source]=['skipped','符合排除條件']; return $upload; }
         $format=$convert?'webp':substr($upload['type'],6);
         $ref=wme_backup($source);
+        $profile=$s;
         $signature=wme_signature($s,get_current_user_id(),$mark,$format);
         $data=wme_render(wme_original($ref),$s,$mark,$format);
         $new=wme_output($source,$data,$format);
-        $GLOBALS['wme_pending'][$new]=[$ref,$source,$signature,$mark,($convert && $s['replace_original']) || $s['privacy'] || !$convert];
+        $GLOBALS['wme_pending'][$new]=[$ref,$source,$signature,$mark,$profile,($convert && $s['replace_original']) || $s['privacy'] || !$convert];
+        if (isset($GLOBALS['wme_attempts'][$source])) {
+            $GLOBALS['wme_attempts'][$new]=$GLOBALS['wme_attempts'][$source];
+            unset($GLOBALS['wme_attempts'][$source]);
+        }
         $upload['url']=substr($upload['url'],0,strrpos($upload['url'],'/')+1).basename($new);
         $upload['file']=wme_wp_path($new);
         $upload['type']='image/'.$format;
         $upload['ext']=pathinfo($new,PATHINFO_EXTENSION);
     } catch (Throwable $e) {
+        if (!empty($source)) $GLOBALS['wme_attempts'][$source]=[$e instanceof WmeSkipImage?'skipped':'failed',wme_reason($e)];
         wme_log(0,'上傳',wme_reason($e));
     }
     return $upload;
@@ -107,17 +114,23 @@ function wme_reason(Throwable $e): string {
 
 add_filter('wp_handle_upload','wme_upload',20);
 add_action('add_attachment',static function($id){
-    if (empty($GLOBALS['wme_pending'])) return;
+    if (empty($GLOBALS['wme_pending']) && empty($GLOBALS['wme_attempts'])) return;
     $file=wutm_media_local_file((string)get_attached_file($id));
+    if (isset($GLOBALS['wme_attempts'][$file])) {
+        [$status,$reason]=$GLOBALS['wme_attempts'][$file];
+        wme_attempt((int)$id,'上傳',$status,$reason);
+        unset($GLOBALS['wme_attempts'][$file]);
+    }
     if (!isset($GLOBALS['wme_pending'][$file])) return;
-    [$ref,$old,$signature,$mark,$remove]=$GLOBALS['wme_pending'][$file];
+    [$ref,$old,$signature,$mark,$profile,$remove]=$GLOBALS['wme_pending'][$file];
     unset($GLOBALS['wme_pending'][$file]);
     try {
         update_post_meta($id,'_wutm_master',wp_slash($ref));
         if (get_post_meta($id,'_wutm_master',true)!==$ref) throw new RuntimeException('備份索引寫入失敗');
         wme_original($ref);
-        update_post_meta($id,'_wutm_stamp',['hash'=>$signature,'marked'=>$mark,'digest'=>hash_file('sha256',$file)]);
-        if ($remove && $file!==$old && hash_file('sha256',$old)===$ref['sha']) wp_delete_file($old);
+        update_post_meta($id,'_wutm_stamp',wme_record_state($file,$signature,$mark,$profile,(int)get_post_field('post_author',$id)));
+        if ($remove && $file!==$old && hash_file('sha256',$old)===$ref['sha'] && !wme_shared_file($old,$id) && !wme_referenced($old)) wp_delete_file($old);
+        if (is_file($old)) wme_keep_previous($id,$old,[]);
         $result=$mark?'已套印':'已處理';
         if (wp_get_image_mime($file)==='image/webp') $result.=' · WebP';
         wme_log($id,'上傳',$result);
@@ -133,6 +146,7 @@ add_filter('wp_generate_attachment_metadata',static function($meta,$id,$context)
             $old=wutm_media_local_file(dirname($path).'/'.$meta['original_image']);
             if ($old && hash_file('sha256',$old)===$stamp['digest']) {
                 $stamp['digest']=hash_file('sha256',$path);
+                $stamp['stat']=wme_file_stat($path);
                 update_post_meta($id,'_wutm_stamp',$stamp);
             }
         }
