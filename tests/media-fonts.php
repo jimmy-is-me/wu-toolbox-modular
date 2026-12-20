@@ -76,6 +76,10 @@ wme_assert(is_file($dir.'/NotoSansTC-WUTM-OFL.txt'),'SIL license kept with insta
 remove_filter('pre_http_request',$http,10);
 wme_assert(!glob($dir.'/*.tmp*'),'No temporary download remains');
 $logoId=wme_fixture('font-test-logo.png',450);
+$logoImage=imagecreatetruecolor(450,450);
+imagefill($logoImage,0,0,imagecolorallocate($logoImage,246,112,32));
+imagepng($logoImage,get_attached_file($logoId));
+unset($logoImage);
 $photo=wme_fixture('font-test-photo.png');
 $bytes=file_get_contents(get_attached_file($photo));
 foreach (['繁體中文臺灣','Sample','繁體中文 Sample 123'] as $sample) {
@@ -84,7 +88,10 @@ foreach (['繁體中文臺灣','Sample','繁體中文 Sample 123'] as $sample) {
 }
 $missing=['font'=>'missing-font.ttf','text'=>'測試','logo'=>$logoId]+wme_profile();
 $logoOnly=['text'=>'']+$missing;
-wme_assert(wme_render($bytes,$logoOnly,true,'png')!==wme_render($bytes,$logoOnly,false,'png'),'Logo-only works without a font');
+$logoRender=wme_render($bytes,$logoOnly,true,'png');
+wme_assert($logoRender!==wme_render($bytes,$logoOnly,false,'png'),'Logo-only works without a font');
+$combined=['font'=>'','text'=>'繁體中文 Logo 123']+$missing;
+wme_assert(wme_render($bytes,$combined,true,'png')!==$logoRender,'Combined text and Logo renders with a compatible font');
 try { wme_render($bytes,$missing,true,'png'); throw new LogicException('Combination missing text font accepted'); }
 catch (WmeFontUnavailable $expected) {}
 $saved=get_option(WUTM_MEDIA_OPTION);
