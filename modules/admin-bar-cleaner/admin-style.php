@@ -323,7 +323,6 @@ final class WUTM_Admin_Style {
 				self::tokens( 'body.wu-admin-style' ) . self::b( self::base_css() ) . self::b( self::menu_css() )
 				. self::toolbar_css( 'body.wu-admin-style ' ) . self::b( self::theme_css( self::theme_key() ) )
 			);
-			self::enqueue_css('wutm-style-toolbox-bridge', 'body.wu-admin-style.wutm-admin-screen{--wutm-ink:var(--wu-ink);--wutm-muted:var(--wu-muted);--wutm-line:var(--wu-line);--wutm-paper:var(--wu-bg);--wutm-blue:var(--wu-primary);--wutm-blue-dark:var(--wu-link)}body.wu-admin-style.wutm-admin-screen :is(.wutm-header,.wutm-ui-header){--wutm-ink:#0f172a;--wutm-muted:#475569;--wutm-line:#dce4ee;--wutm-blue:#3e63eb;--wutm-blue-dark:#2f56cb;font-family:"Plus Jakarta Sans","Noto Sans TC",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}');
 		}
 		if ( isset($_GET['page']) && $_GET['page'] === self::SLUG && ($_GET['tab'] ?? '') === 'appearance' ) {
 			self::enqueue_css( 'wu-settings-621', self::settings_css() );
@@ -570,9 +569,6 @@ CSS;
 
 		$css['software'] = <<<'CSS'
 %B% #wpbody-content{font-size:16px;line-height:1.6}
-%B%.wu-theme-software #wpbody-content :is(#wutm-media,.wutm-ui-root):not(.wutm-header):not(.wutm-ui-header){--wutm-ink:#16191f;--wutm-muted:#454c58;--wutm-blue:#074ce0;--wutm-line:#dde0e6;background:#fcfcfd!important;color:#16191f}
-
-%B%.wu-theme-software #wpbody-content :is(#wutm-media,.wutm-ui-root) :is(h1,h2,h3,h4):not(:where(.wutm-header,.wutm-header *,.wutm-ui-header,.wutm-ui-header *)){font-family:var(--wu-heading);color:#16191f}
 %B% #wpbody-content .wu-geometry{display:none}
 %B% #wpbody-content .wu-settings-header{grid-template-columns:1fr}
 %B% #wpbody-content :is(.postbox,.card,.wu-theme-choice,.wu-settings-header,.wutm-ui-panel){border-radius:12px!important;box-shadow:0 8px 24px rgba(22,25,31,.05)!important}
