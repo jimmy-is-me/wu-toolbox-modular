@@ -34,9 +34,12 @@ foreach (['ezpay-invoice','ecpay-invoice'] as $retired) {
 }
 check(is_file(WUTM_PATH . 'modules/newebpay-tools/module.php'), 'Combined tool exists');
 check(!isset($groups['電商支付工具']) && !isset($groups['電商電子發票']), 'Old categories must be absent');
-check(array_keys($groups['電商第三方金物流']) === ['payuni-payment','payuni-shipping','payuni-subscriptions','linepay-payment','ecpay-tools','newebpay-tools'], 'PAYUNi shipping follows payment; subscription card added; combined tool follows ECPay');
-$index = array_search('電商第三方金物流', $names, true);
-check($names[$index-1] === '電商工具' && $names[$index+1] === '電商優化工具', 'Category ordering retained');
+check(isset($groups['電商中心']['payuni-payment'],$groups['電商中心']['payuni-shipping'],$groups['電商中心']['payuni-subscriptions'],$groups['電商中心']['ecpay-tools']), 'Commerce modules appear in the center');
+check(wutm_commerce_section('payuni-shipping',wutm_modules()['payuni-shipping'])==='shipping', 'Shipping appears in its own commerce section');
+check(wutm_commerce_section('payuni-payment',wutm_modules()['payuni-payment'])==='payments', 'Payment appears in its own commerce section');
+$categorized=[];
+foreach ($groups as $items) $categorized=array_merge($categorized,array_keys($items));
+check(count($categorized)===count(wutm_modules()) && count(array_unique($categorized))===count($categorized), 'Each module has exactly one primary category');
 foreach (json_decode(file_get_contents(__DIR__ . '/ecpay-tools-source-files.json'), true) as $file => $digest) {
     $source = file_get_contents(WUTM_PATH . 'modules/ecpay-tools/' . $file);
     if (basename($file) === 'LICENSE' || in_array(strtolower(pathinfo($file, PATHINFO_EXTENSION)), ['php','js','css','md','txt','html','json','svg','xml','po','pot','lock'], true)) $source = preg_replace('/^\xEF\xBB\xBF/', '', str_replace("\r\n", "\n", $source));

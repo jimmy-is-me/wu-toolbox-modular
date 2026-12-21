@@ -58,6 +58,7 @@ final class WUTM_GitHub_Release_Updater {
         $release_notes = !empty($release['body']) ? wp_kses_post(wpautop($release['body'])) : '';
 
 		$changelog = '
+            <h4>4.7.0-rc.1</h4><ul><li>候選版新增電商中心與按區啟用的前台體驗。既有網站預設沿用原介面。</li></ul>
             <h4>4.6.6</h4><ul><li>媒體整理可預覽及更新核心文章圖片網址、審核保留舊檔，以及比對內容相同的檔案。</li><li>保留可驗證的原圖備份，並提供文章回復及舊檔下載復原。</li></ul>
             <h4>4.6.5</h4><ul><li>更新 Toolbox 自有後台版型、依權限顯示的設定導覽與窄畫面表格。</li><li>整理媒體編碼器、物流白名單、PAYUNi 定期訂閱及管理員開放清單。</li></ul>
             <h4>4.6.4</h4><ul><li>媒體編碼器改為使用站點字型或按需安裝備用字型。升級前請保留原字型及授權檔至 wp-content/wutm-fonts。</li></ul>
