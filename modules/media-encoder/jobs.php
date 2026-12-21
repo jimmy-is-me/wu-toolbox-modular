@@ -152,11 +152,13 @@ function wme_jobs_ajax(): void {
             if ($kind==='scan') {
                 $wpdb->delete($table,['owner'=>$owner,'kind'=>'retained']);
                 $wpdb->delete($table,['owner'=>$owner,'kind'=>'vault']);
+                $wpdb->delete($table,['owner'=>$owner,'kind'=>'sizes']);
+                $wpdb->delete($table,['owner'=>$owner,'kind'=>'retired']);
             }
             $job=['token'=>wp_generate_uuid4(),'phase'=>$kind==='scan'||$all?'collect':'ready','paused'=>false,'action'=>$action,'settings'=>$settings,
                 'cursor'=>0,'ceiling'=>(int)$wpdb->get_var("SELECT MAX(ID) FROM {$wpdb->posts}"),
                 'filter'=>['q'=>wme_job_input('q'),'format'=>wme_job_input('format'),'status'=>wme_job_input('status')],
-                'all'=>$all,'visited'=>0];
+                'all'=>$all,'visited'=>0,'inventory_version'=>1];
             if ($kind==='batch' && !$all) foreach ($selected as $id) {
                 if (current_user_can('edit_post',$id)) wme_job_add($owner,'batch',$id);
             }
@@ -195,6 +197,7 @@ function wme_jobs_ajax(): void {
                 $output+=wme_scan_references($owner,absint(wme_job_input('file_id')));
             } elseif ($job['phase']==='done' && $command==='results') {
                 $output+=wme_scan_results($owner,wme_job_input('group'),wme_job_input('after'));
+                $output['inventoryComplete']=!empty($job['inventory_version']);
             }
         }
     } catch (Throwable $failure) { $error=wme_reason($failure); }

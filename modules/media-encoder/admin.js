@@ -257,22 +257,106 @@
   jobCommand('batch','start',{ids:ids.join(','),all:all?'1':'0',task:action,...selection()},true);
  }
  let scanNext='';
+ async function organize(row,command,extra={}){
+  const body=new FormData();
+  for(const [key,value] of Object.entries({action:'wme_organize',nonce:cfg.nonce,token:work.scan.state?.token||'',file_id:row.file_id,command,...extra}))body.append(key,value);
+  const response=await fetch(cfg.url,{method:'POST',credentials:'same-origin',cache:'no-store',body});
+  const reply=await response.json();
+  if(!reply.success)throw new Error(reply.data?.message||'操作失敗，請重新讀取');
+  return reply.data;
+ }
+ function actionButton(title,handler,status){
+  const button=el('button',title,'wme-button');
+  button.type='button';
+  button.onclick=async()=>{
+   button.disabled=true;
+   try{await handler();}
+   catch(e){status.textContent=e.message;}
+   finally{button.disabled=false;}
+  };
+  return button;
+ }
+ function showArticles(row,data,panel,status){
+  panel.replaceChildren(el('p','有 '+data.contentMatches+' 篇文章內容含此舊檔名。含自訂資料與回復紀錄共 '+data.candidates+' 篇待檢視。'));
+  const safe=data.articles.filter(item=>Object.keys(item.changes).length).length;
+  panel.append(el('p','本頁有 '+safe+' 篇可更新。更換後若仍看到舊圖，請先看重新檢查的結果，再確認頁面、瀏覽器及 CDN 快取。'));
+  for(const item of data.articles){
+   const line=el('div',undefined,'wme-activity');
+   const title=el('a',item.title);
+   if(item.url)title.href=item.url;
+   line.append(title);
+   if(item.view){const view=el('a','檢視文章');view.href=item.view;line.append(document.createTextNode(' · '),view);}
+   if(item.manual)line.append(el('p',item.undo&&!Object.keys(item.changes).length?'此頁沒有可自動變更的舊網址。其他引用位置仍可能需人工確認。':'需人工確認，可能是自訂區塊、頁面編輯器、外部網址或無法對照的尺寸。'));
+   for(const [from,to] of Object.entries(item.changes)){
+    const diff=el('p',undefined,'wme-url-change');
+    diff.append(el('span','舊 '+from),el('span','新 '+to));
+    line.append(diff);
+   }
+   if(item.approve)line.append(actionButton('更新這篇文章',async()=>{
+    if(!confirm('更新這篇文章預覽中的圖片網址？'))return;
+    const updated=await organize(row,'apply',{post_id:item.id,approval:item.approve});
+    showArticles(row,updated,panel,status);
+    status.textContent=updated.message;
+   },status));
+   if(item.undo)line.append(actionButton('回復文章內容',async()=>{
+    if(!confirm('回復本次整理前的文章內容？若舊檔已清理，請先復原檔案。'))return;
+    const updated=await organize(row,'undo',{post_id:item.id,approval:item.undo});
+    showArticles(row,updated,panel,status);
+    status.textContent=updated.message;
+   },status));
+   panel.append(line);
+  }
+  if(data.nextArticle)panel.append(actionButton('下一頁文章',async()=>showArticles(row,await organize(row,'articles',{after:data.nextArticle}),panel,status),status));
+ }
+ function addOrganization(line,row,type){
+  const panel=el('div');
+  const status=el('p');status.setAttribute('role','status');
+  const article=actionButton('預覽文章引用',async()=>showArticles(row,await organize(row,'articles'),panel,status),status);
+  if(type==='article'||type==='retained')line.append(article);
+  if(type==='retained'||type==='retired')line.append(actionButton(type==='retired'?'查看復原方式':'檢查清理條件',async()=>{
+   const check=await organize(row,'preview');
+   panel.replaceChildren(el('p',check.restorable?'選擇清理前下載的同一份檔案。復原只補回舊網址的檔案。':check.reason||'已驗證原圖備份與檔案狀態，本次未找到可確認的引用。仍請確認外部網站及其他來源。'));
+   if(check.download){
+    const download=el('a','下載舊檔以備復原');download.href=check.download;download.download='';
+    panel.append(download,actionButton('清理這一個舊檔',async()=>{
+     if(!confirm('已下載可用的舊檔副本，並確認外部及自訂引用後，清理這個舊檔？'))return;
+     const result=await organize(row,'cleanup',{approval:check.approval,confirm_copy:'1'});
+     await scanResults();
+     message(result.message+' 已釋出 '+bytes(result.bytes)+'。');
+    },status));
+   }
+   if(check.restorable){
+    const file=el('input');file.type='file';file.setAttribute('aria-label','上傳清理前下載的舊檔');
+    panel.append(file,actionButton('復原舊網址檔案',async()=>{
+     if(!file.files.length){status.textContent='請先選擇原先下載的檔案。';return;}
+     const result=await organize(row,'restore',{recovery:file.files[0]});
+     await scanResults();
+     message(result.message+'。');
+    },status));
+   }
+  },status));
+  line.append(status,panel);
+ }
+
  async function scanResults(after=''){
   const box=$('#wme-dupe-results');
   const type=$('#wme-dupe-type').value;
   const data=await jobRequest('scan','results',{group:type,after});
   if(!data.totals||type!==$('#wme-dupe-type').value)return;
   box.replaceChildren();
-  for(const [key,title] of Object.entries({scan:'附件主檔',retained:'保留舊檔',vault:'私人備份'})){
+  if(data.inventoryComplete===false)box.append(el('p','這是舊版掃描結果。請開始新掃描以統計目前縮圖及已清理項目。'));
+  for(const [key,title] of Object.entries({scan:'目前主檔',sizes:'已登記的目前縮圖與原尺寸',retained:'保留舊檔',vault:'私人備份',total:'掃描範圍合計（同一檔案計一次）'})){
    const stat=data.totals[key];
+   if(!stat)continue;
    box.append(el('p',title+' · '+stat.attachments+' 筆附件 · '+stat.files+' 個實體檔 · '+bytes(Number(stat.bytes))+'（待確認）'));
   }
+  box.append(el('p','已登記的目前縮圖依附件資料列出，主檔類別不含一般縮圖。未登記的縮圖、遠端儲存與不在掃描範圍的檔案未計入。'));
   if(!data.groups.length)box.append(el('p','這個分類目前沒有結果。'));
   for(const group of data.groups){
    const section=el('section',undefined,'wme-activity');
    section.append(el('strong',group.files+' 個實體檔 · '+bytes(group.bytes)+'（待確認）'));
    for(const row of group.rows){
-    const line=el('p');
+    const line=el('div',undefined,'wme-organize-item');
     if(row.thumb){const image=el('img');image.src=row.thumb;image.width=40;image.height=40;image.loading='lazy';image.alt='';line.append(image);}
     line.append(document.createTextNode(' #'+row.id+' · '+row.name+' · '+row.format+' · '+bytes(row.bytes)+' · '+row.date+' '));
     if(row.edit){const link=el('a','編輯及檢查');link.href=row.edit+'#wme-attachment';line.append(link);}
@@ -290,7 +374,8 @@
      }catch(e){inspect.textContent=e.message;}
      finally{inspect.disabled=false;}
     };
-    line.append(inspect);
+    if(['article','retained','retired'].includes(type))addOrganization(line,row,type);
+    else if(type!=='vault')line.append(inspect);
     section.append(line);
    }
    if(group.more)section.append(el('p','此群組超過 20 筆，此頁展示前 20 筆。'));

@@ -5,6 +5,7 @@ require_once __DIR__.'/profile.php';
 require_once __DIR__.'/metadata.php';
 require_once __DIR__.'/render.php';
 require_once __DIR__.'/state.php';
+require_once __DIR__.'/organization-files.php';
 
 function wme_output(string $source,string $data,string $format): string {
     $dir=dirname($source);
@@ -139,7 +140,10 @@ add_action('add_attachment',static function($id){
         wme_original($ref);
         update_post_meta($id,'_wutm_stamp',wme_record_state($file,$signature,$mark,$profile,(int)get_post_field('post_author',$id)));
         if ($remove && $file!==$old && hash_file('sha256',$old)===$ref['sha'] && !wme_shared_file($old,$id) && !wme_referenced($old)) wp_delete_file($old);
-        if (is_file($old)) wme_keep_previous($id,$old,[]);
+        if (is_file($old)) {
+            wme_keep_previous($id,$old,[]);
+            wme_record_previous((int)$id,$old,[],$file,[]);
+        }
         $result=$mark?'已套印':'已處理';
         if (wp_get_image_mime($file)==='image/webp') $result.=' · WebP';
         wme_log($id,'上傳',$result);

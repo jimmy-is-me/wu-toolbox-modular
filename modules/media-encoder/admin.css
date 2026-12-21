@@ -39,3 +39,7 @@ body #wpbody-content #wutm-media.wrap{--wme-bg:var(--wutm-paper,#f0f0f1);--wme-p
 #wutm-media #wme-dupe-results p { margin-block: 8px; }
 
 @media(max-width:650px){#wutm-media .wme-field{flex-direction:column;align-items:flex-start}#wutm-media #wme-stamp .wme-field :is(input,select){max-width:100%}#wutm-media .wme-button{white-space:normal}}
+
+#wutm-media .wme-organize-item { padding-block: 8px; overflow-wrap: anywhere; }
+#wutm-media .wme-organize-item .wme-button { margin-inline: 4px; }
+#wutm-media .wme-url-change span { display: block; overflow-wrap: anywhere; }

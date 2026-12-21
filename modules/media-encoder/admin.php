@@ -4,6 +4,9 @@ require_once __DIR__.'/panels.php';
 require_once __DIR__.'/font-admin.php';
 require_once __DIR__.'/jobs.php';
 require_once __DIR__.'/duplicates.php';
+require_once __DIR__.'/organization-articles.php';
+require_once __DIR__.'/organization-cleanup.php';
+require_once __DIR__.'/organization-admin.php';
 require_once __DIR__.'/single.php';
 
 /** Both conversion entry points share a non-waiting DB lock; no background worker. */
@@ -131,19 +134,9 @@ function wutm_media_convert_attachment(int $id, bool $delete_original = false, s
         update_post_meta($id,'_wutm_stamp',$state);
         if (get_post_meta($id,'_wutm_stamp',true)!==$state) throw new RuntimeException('狀態寫入失敗');
         $committed = true;
-        if ($delete_original) {
-            // Only the original, explicitly confirmed media-edit operation deletes old files.
-            $old_files = [$source];
-            foreach ((array) ($old_meta['sizes'] ?? []) as $size) {
-                $name = $size['file'] ?? '';
-                if (is_string($name) && basename($name) === $name) $old_files[] = dirname($source) . '/' . $name;
-            }
-            foreach (array_unique($old_files) as $old) {
-                $safe = wutm_media_local_file($old);
-                if ($safe && $safe !== $new && $safe !== $final && !wme_shared_file($safe,$id) && !wme_referenced($safe)) wp_delete_file($safe);
-            }
-        }
+        // Public files from an existing attachment are reviewed in the organization panel.
         wme_keep_previous($id,$source,(array)$old_meta);
+        wme_record_previous($id,$source,(array)$old_meta,$final,$meta);
         $record = ['id'=>$id, 'name'=>basename($source), 'before'=>$before, 'after'=>(int) wp_filesize($final), 'at'=>current_time('mysql'), 'original_kept'=>is_file($source),'operation'=>$action];
         if (!$convert) return $record;
         update_post_meta($id, '_wutm_media_conversion', $record);
@@ -271,7 +264,7 @@ function wutm_media_settings_page(): void {
     <div class="wrap wutm-media" id="wutm-media" data-supported="<?php echo $status['supported'] ? '1' : '0'; ?>">
       <div class="wme-heading"><div><h1>媒體編碼器</h1><p>設定圖片轉換、尺寸、浮水印及批次工作。</p></div><a class="wme-button" href="<?php echo esc_url(admin_url('upload.php')); ?>">開啟媒體庫 ↗</a></div>
       <nav class="wme-tabs" role="tablist" aria-label="媒體編碼器">
-        <?php foreach (['overview'=>'總覽','dimensions'=>'圖片尺寸','settings'=>'格式轉換','stamp'=>'自動浮水印','privacy'=>'EXIF 隱私','backup'=>'原始圖片備份','library'=>'批次處理','duplicates'=>'重複媒體檢查','log'=>'處理紀錄'] as $key=>$label): ?>
+        <?php foreach (['overview'=>'總覽','dimensions'=>'圖片尺寸','settings'=>'格式轉換','stamp'=>'自動浮水印','privacy'=>'EXIF 隱私','backup'=>'原始圖片備份','library'=>'批次處理','duplicates'=>'媒體整理','log'=>'處理紀錄'] as $key=>$label): ?>
           <button type="button" role="tab" id="wme-tab-<?php echo esc_attr($key); ?>" data-tab="<?php echo esc_attr($key); ?>" aria-selected="<?php echo $key==='overview'?'true':'false'; ?>" aria-controls="wme-<?php echo esc_attr($key); ?>"><?php echo esc_html($label); ?></button>
         <?php endforeach; ?>
       </nav>
@@ -302,12 +295,12 @@ function wutm_media_settings_page(): void {
           <p class="wme-footnote">WebP 轉換支援 JPEG 與 PNG。浮水印操作另支援 WebP。媒體庫有單張操作，批次保留舊網址及縮圖。</p>
         </section>
         <section id="wme-duplicates" role="tabpanel" aria-labelledby="wme-tab-duplicates" hidden>
-          <div class="wme-panel"><h2>重複媒體檢查</h2>
-            <p>手動掃描媒體庫的主檔，另外統計有處理紀錄的保留舊檔與私人備份。正常縮圖不參與內容重複比對；內容比對略過超過 64 MB 或掃描期間變更的檔案。可離開後再接續。</p>
+          <div class="wme-panel"><h2>媒體整理</h2>
+            <p>先掃描，再選擇查看文章舊網址、保留舊檔或相同內容。掃描可暫停接續，只會讀取資料。相同內容只比對主檔，略過超過 64 MB 或掃描期間變更的檔案。</p>
             <div class="wme-actions"><button type="button" class="wme-button" id="wme-dupe-start">開始新掃描</button><button type="button" class="wme-button" id="wme-dupe-pause">暫停</button><button type="button" class="wme-button" id="wme-dupe-resume">繼續</button><button type="button" class="wme-button" id="wme-dupe-cancel">取消掃描</button></div>
             <p id="wme-dupe-progress" role="status"></p>
-            <label>結果類型 <select id="wme-dupe-type"><option value="shared">共用同一實體檔案</option><option value="equal">不同檔案，內容完全相同</option><option value="retained">處理後保留的舊檔與縮圖</option><option value="vault">私人原圖備份</option></select></label>
-            <p>空間列為待確認。已查引用包含精選圖片、商品圖庫和文章內容的檔案路徑；頁面編輯器、外部網站與其他引用可能無法查出。</p>
+            <label>結果類型 <select id="wme-dupe-type"><option value="article">文章仍使用舊圖片</option><option value="retained">處理後保留的舊檔</option><option value="equal">內容相同的圖片</option><option value="shared">共用同一實體檔案</option><option value="retired">已清理檔案與復原</option><option value="vault">私人原圖備份</option></select></label>
+            <p>引用檢查涵蓋可確認的文章內容與常用媒體欄位。頁面編輯器、外部網站、自訂資料與未掃描位置可能仍有引用。未找到引用的檔案也需人工確認。</p>
             <div id="wme-dupe-results"></div><button type="button" class="wme-button" id="wme-dupe-next" hidden>下一頁結果</button>
           </div>
         </section>

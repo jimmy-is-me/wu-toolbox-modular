@@ -84,7 +84,7 @@ function wutm_ajax_convert_single_webp() {
     $post_id = isset($_POST['attachment_id']) ? intval($_POST['attachment_id']) : 0;
     check_ajax_referer('wutm_convert_single_' . $post_id);
     if (!current_user_can('edit_post', $post_id)) wp_send_json_error('權限不足');
-    $result = wutm_media_convert_attachment($post_id, true);
+    $result = wutm_media_convert_attachment($post_id);
     wme_log($post_id,"convert",is_wp_error($result)?$result->get_error_message():"完成");
     if (is_wp_error($result)) wp_send_json_error($result->get_error_message());
     wp_send_json_success('轉換完成');

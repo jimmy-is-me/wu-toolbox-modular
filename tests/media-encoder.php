@@ -166,7 +166,7 @@ check($result['before']>0&&$result['after']>0&&$postMeta[7]['_wutm_media_convers
 check(is_wp_error(wutm_media_convert_attachment(7)),'Already-WebP is not recompressed');
 $files[8]=fixture_image('replace.png');$mimes[8]='image/png';$metas[8]=['file'=>'replace.png','sizes'=>['valid'=>['file'=>'delete-thumb.png'],'unsafe'=>['file'=>'../outside.png']]];fixture_image('delete-thumb.png');
 $outside=$temp.'/outside.png';copy($files[8],$outside);$original8=$files[8];$scaled=true;$result=wutm_media_convert_attachment(8,true);$scaled=false;
-check(!is_wp_error($result)&&!file_exists($original8)&&!file_exists($uploads.'/delete-thumb.png')&&file_exists($outside),'Confirmed single conversion deletes only its old local files');
+check(!is_wp_error($result)&&file_exists($original8)&&file_exists($uploads.'/delete-thumb.png')&&file_exists($outside),'Existing attachments retain their old files pending review');
 check(strpos($files[8],'-scaled.webp')!==false&&$metas[8]['file']===basename($files[8]),'WordPress scaled output path preserved');
 $files[9]=$outside;$mimes[9]='image/png';check(is_wp_error(wutm_media_convert_attachment(9))&&file_exists($outside),'Outside-upload path refused');
 $wpdb->ids=range(30,10);try{wutm_media_admin_ajax();}catch(MediaResponse $e){check($e->data['more']&&count($e->data['rows'])===20&&$e->data['cursor']===11,'Page size and cursor bounded');}

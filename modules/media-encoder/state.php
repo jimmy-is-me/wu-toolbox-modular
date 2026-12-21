@@ -115,9 +115,16 @@ add_action('delete_attachment',static function($id){
     if (!function_exists('get_attached_file')) return;
     $path = wutm_media_local_file((string)get_attached_file($id));
     if (!$path) return;
-    $protect=static function($file) use ($id,$path){
+    $meta=(array)wp_get_attachment_metadata($id);
+    $files=wme_image_files($path,$meta);
+    $names=[$meta['thumb']??''];
+    foreach ((array)get_post_meta($id,'_wp_attachment_backup_sizes',true) as $backup) $names[]=$backup['file']??'';
+    foreach ($names as $name) {
+        if ($name && basename($name)===$name) $files[]=wutm_media_local_file(dirname($path).'/'.$name);
+    }
+    $protect=static function($file) use ($id,$files){
         $safe = wutm_media_local_file($file);
-        if ($safe && dirname($safe)===dirname($path) && wme_shared_file($safe,(int)$id)) return '';
+        if ($safe && in_array($safe,$files,true) && wme_shared_file($safe,(int)$id)) return '';
         return $file;
     };
     add_filter('wp_delete_file',$protect);
