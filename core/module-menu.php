@@ -106,13 +106,20 @@ add_action('admin_menu', function (): void {
     $submenu[$parent] = $ordered;
 }, 9999);
 
-/** Hide installer shortcuts without removing registered page access or native plugin menus. */
-add_action('admin_head', function (): void {
-    if (!function_exists('wutm_modules')) return;
-    $selectors = [];
+function wutm_hidden_installer_menu_slugs(): array {
+    if (!function_exists('wutm_modules')) return [];
+    $slugs = [];
     foreach (wutm_modules() as $key => $module) {
         if (($module['tag'] ?? '') !== '第三方外掛' || !empty($module['settings_when_active'])) continue;
-        $slug = 'wu-' . sanitize_key($key);
+        $slugs[] = 'wu-' . sanitize_key($key);
+    }
+    return $slugs;
+}
+
+/** Hide installer shortcuts without removing registered page access or native plugin menus. */
+add_action('admin_head', function (): void {
+    $selectors = [];
+    foreach (wutm_hidden_installer_menu_slugs() as $slug) {
         $selectors[] = '#adminmenu .wp-submenu li:has(>a[href="admin.php?page=' . $slug . '"])';
     }
     if ($selectors) echo '<style>' . implode(',', $selectors) . '{display:none!important}</style>';
@@ -135,7 +142,7 @@ add_action('admin_menu', static function (): void {
             if ($slug==='' || empty($entry[1])) continue;
             $hook=get_plugin_page_hook($slug,$parent);
             if (!$hook || !wutm_admin_design_hook($hook)) continue;
-            $GLOBALS['wutm_registered_admin_pages'][$slug]=['hook'=>$hook,'cap'=>$entry[1],'name'=>wp_strip_all_tags($entry[0])];
+            $GLOBALS['wutm_registered_admin_pages'][$slug]=['hook'=>$hook,'cap'=>$entry[1]];
         }
     }
 }, 9998);
@@ -145,6 +152,7 @@ function wutm_admin_navigation(): array {
     global $menu, $submenu;
     if (!wutm_toolbox_can_view()) return [];
     $registered=$GLOBALS['wutm_registered_admin_pages']??[];
+    $registered=array_diff_key($registered,array_flip(wutm_hidden_installer_menu_slugs()));
     $links=[];
     foreach (array_merge([(array)$menu],array_values((array)$submenu)) as $entries) {
         foreach ($entries as $entry) {
