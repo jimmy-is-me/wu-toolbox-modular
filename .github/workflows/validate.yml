@@ -59,6 +59,7 @@ jobs:
           php tests/media-safe-cleaner.php frontend
           php tests/commerce-consolidation.php
           php tests/commerce-consolidation.php disabled
+          php tests/commerce-experience.php
           php tests/newebpay.php
           php tests/newebpay-shipping.php
           php tests/newebpay.php no-woocommerce

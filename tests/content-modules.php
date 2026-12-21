@@ -149,7 +149,8 @@ check(!wutm_is_enabled('google-maps')&&!wutm_is_enabled('content-overview'),'New
 check(wutm_modules()['google-maps']['group']==='內容管理','Map card category');
 check(wutm_modules()['content-overview']['group']==='內容總覽','Overview card category');
 check(wutm_modules()['disable-wordpress-updates']['group']==='特殊工具','Updates category');
-check(array_keys(wutm_grouped_modules())[1]==='內容總覽','Overview group follows backend interface');
+$groups=wutm_grouped_modules();
+check(isset($groups['內容與 SEO']['content-overview'],$groups['內容與 SEO']['google-maps']),'Overview and Maps are available under Content and SEO');
 wutm_google_map_register_post_type();wutm_google_map_register_block();wutm_google_map_add_meta_boxes();
 check($post_type_args['wumetax_map']['show_in_menu']==='wu-toolbox-modular','Maps submenu parent');
 check(isset($shortcodes['wumetax_map'],$blocks['wumetax/map'])&&count($meta_boxes)===2,'Original shortcode, dynamic block, both meta boxes preserved');
