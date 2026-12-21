@@ -50,11 +50,14 @@
 .wutm-admin-screen .wutm-ui-root .wutm-ui-primary { color:#fff; background:#222326; border-color:#222326; }
 .wutm-admin-screen .wutm-ui-root .wutm-ui-danger { color:#9a1c2d; border-color:#db9da6; }
 .wutm-admin-screen .wutm-ui-root .wutm-ui-field { min-height:38px; border-color:#9298a1; border-radius:6px; max-width:100%; }
+.wutm-admin-screen .wutm-ui-root select.wutm-ui-field:not([multiple],.select2-hidden-accessible) { min-width:10rem; padding-inline-end:32px; }
 .wutm-admin-screen .wutm-ui-root .wutm-ui-field[aria-invalid=true] { border-color:#bc2036; }
 .wutm-admin-screen .wutm-ui-root .wutm-ui-field:disabled { background-color:#f2f3f5; color:#545961; }
 .wutm-admin-screen .wutm-ui-root .form-table fieldset { min-width:0; max-width:100%; }
 .wutm-admin-screen .wutm-ui-root .form-table { table-layout:fixed; }
 .wutm-admin-screen .wutm-ui-root .form-table td :is(select,input.regular-text,textarea,.select2-container) { max-width:100%; }
+/* Legacy settings can supply narrow inline widths. Keep the widget itself and its available space. */
+.wutm-admin-screen .wutm-ui-root .form-table td :is(select:not(.select2-hidden-accessible),.select2-container) { width:min(100%,28rem)!important; }
 .wutm-admin-screen .wutm-ui-root .form-table td .select2-selection { min-height:38px; }
 .wutm-admin-screen .wutm-ui-root :is(.wutm-ui-table-scroll,.rail,.wme-table-scroll) { width:100%; max-width:100%; min-width:0; overflow:auto; }
 .wutm-admin-screen .wutm-ui-root :is(.wutm-ui-table-scroll,.rail,.wme-table-scroll):focus-visible { outline:2px solid #2851a3; outline-offset:2px; }
