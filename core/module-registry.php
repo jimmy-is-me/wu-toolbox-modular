@@ -119,6 +119,7 @@ function wutm_modules(): array {
         'shipping-temperature' => ['name' => '溫層限制物流', 'description' => '可選皆可、常溫、冷藏或冷凍。冷凍商品需先指定可用物流，且不能和「皆可」商品一起結帳。', 'group' => '電商工具', 'icon' => '溫', 'requires' => 'woocommerce', 'settings_page' => 'wu-shipping-temperature'],
         'product-free-shipping' => ['name'=>'指定商品免運','description'=>'讓指定商品或規格免付運費，保留原配送方式。混合購物車預設只用一般商品計算運費與免運門檻。','group'=>'電商工具','icon'=>'免','requires'=>'woocommerce','settings_page'=>'wu-product-free-shipping'],
         'woocommerce-optimizer' => ['name' => '隱藏WC工具', 'description' => '隱藏 WooCommerce 後台不常用的選單、推廣區及商品編輯分頁。只調整畫面，不停用功能或刪除商品。', 'group' => '電商優化工具', 'icon' => '🛒', 'requires' => 'woocommerce'],
+        'commerce-experience' => ['name'=>'前台電商體驗','description'=>'獨立啟用會員中心、購物車、結帳、商品樣式及會員服務。','search_keywords'=>'Commerce Experience Classic Blocks 智慧購物車 常用發票 收藏','group'=>'電商工具','requires'=>'woocommerce','settings_page'=>'wu-commerce-center'],
         'product-sales-count' => ['name' => '商品購買量', 'description' => '顯示商品已售件數，可調整前台顯示值。這裡設定的是銷售量顯示，不會限制顧客購買數量。', 'group' => '電商工具', 'icon' => '📊', 'requires' => 'woocommerce', 'settings_page' => 'wu-product-sales-count'],
         'new-member-discount' => ['name' => '新會員優惠', 'description' => '新會員首次消費滿額自動折抵。折扣會影響免運門檻小計，訂單取消後請核對優惠資格。', 'group' => '電商工具', 'icon' => '🎁', 'requires' => 'woocommerce', 'settings_page' => 'wu-new-member-discount'],
         'member-loyalty' => ['name' => '會員點數與階級', 'description' => '設定消費贈點、結帳折抵及會員階級。請分別確認可用點數與升級進度，再設定各級權益。', 'search_keywords' => 'CRM', 'group' => '電商工具', 'icon' => '🏆', 'requires' => 'woocommerce', 'settings_page' => 'wu-member-loyalty', 'legacy_sources' => ['member-points', 'member-tiers']],
@@ -129,54 +130,17 @@ function wutm_modules(): array {
     ];
 }
 
+require_once __DIR__ . '/commerce-categories.php';
+
 function wutm_grouped_modules(): array {
     $groups = [];
     foreach (wutm_modules() as $key => $module) {
-        $groups[$module['group']][$key] = $module;
+        $groups[wutm_module_category($key, $module)][$key] = $module;
     }
-
     $ordered = [];
-    foreach (['後台介面', '內容總覽', '前台介面', '內容管理', 'SEO', 'AI功能', '效能優化'] as $group) {
-        if (!isset($groups[$group])) continue;
-        $ordered[$group] = $groups[$group];
-        unset($groups[$group]);
+    foreach (['網站與外觀','內容與 SEO','媒體工具','效能與安全','電商中心','AI、語系與外部整合','備份、維護與進階工具','其他既有功能'] as $label) {
+        if (isset($groups[$label])) $ordered[$label] = $groups[$label];
     }
-
-    $payments = $groups['電商第三方金物流'] ?? null;
-    $commerce_optimization = $groups['電商優化工具'] ?? null;
-    $testing=$groups['測試工具']??null;unset($groups['測試工具']);
-    $professional = $groups['專業工具'] ?? null;
-    $special = $groups['特殊工具'] ?? null;
-    $web_tools = $groups['網頁工具'] ?? null;
-    $standalone = $groups['獨立外掛'] ?? null;
-    unset($groups['獨立外掛']);
-    unset($groups['電商第三方金物流'], $groups['電商優化工具'], $groups['專業工具'], $groups['特殊工具'], $groups['網頁工具']);
-
-    if ($commerce_optimization !== null && isset($commerce_optimization['wc-optimization-tools'])) {
-        $wc_optimization = $commerce_optimization['wc-optimization-tools'];
-        unset($commerce_optimization['wc-optimization-tools']);
-        $commerce_optimization = ['wc-optimization-tools' => $wc_optimization] + $commerce_optimization;
-    }
-
-    foreach ($groups as $group => $items) {
-        $ordered[$group] = $items;
-        if ($group === '電商工具' && $payments !== null) {
-            $ordered['電商第三方金物流'] = $payments;
-            $payments = null;
-            if ($commerce_optimization !== null) {
-                $ordered['電商優化工具'] = $commerce_optimization;
-                $commerce_optimization = null;
-            }
-        }
-    }
-    if ($payments !== null) $ordered['電商第三方金物流'] = $payments;
-    if ($commerce_optimization !== null) $ordered['電商優化工具'] = $commerce_optimization;
-    if ($professional !== null) $ordered['專業工具'] = $professional;
-    if ($special !== null) $ordered['特殊工具'] = $special;
-    if ($web_tools !== null) $ordered['網頁工具'] = $web_tools;
-    if ($standalone !== null) $ordered['獨立外掛'] = $standalone;
-
-    if($testing!==null){$with_testing=[];foreach($ordered as $name=>$items){$with_testing[$name]=$items;if($name==='電商優化工具')$with_testing['測試工具']=$testing;}if(!isset($with_testing['測試工具']))$with_testing['測試工具']=$testing;$ordered=$with_testing;}
     return $ordered;
 }
 

@@ -3,7 +3,7 @@
  * Plugin Name: Wu Toolbox Modular
  * Plugin URI: https://wumetax.com/
  * Description: Wu Toolbox 的按需載入模組化版本。每項功能獨立，只有啟用後才會載入。
- * Version: 4.6.6
+ * Version: 4.7.0-rc.1
  * Author: Wumetax 末特數位科技
  * Author URI: https://wumetax.com/
  * License: GPL-2.0-or-later
@@ -14,7 +14,7 @@
 defined('ABSPATH') || exit;
 
 define('WUTM_FILE', __FILE__);
-define('WUTM_VERSION', '4.6.6');
+define('WUTM_VERSION', '4.7.0-rc.1');
 define('WUTM_PATH', plugin_dir_path(__FILE__));
 define('WUTM_URL', plugin_dir_url(__FILE__));
 
@@ -84,6 +84,7 @@ require_once WUTM_PATH . 'core/module-loader.php';
 require_once WUTM_PATH . 'core/legacy-esun-orders.php';
 require_once WUTM_PATH . 'core/admin-page.php';
 require_once WUTM_PATH . 'core/module-menu.php';
+require_once WUTM_PATH . 'core/commerce-center.php';
 require_once WUTM_PATH . 'core/sharing-overview.php';
 require_once WUTM_PATH . 'core/github-release-updater.php';
 
