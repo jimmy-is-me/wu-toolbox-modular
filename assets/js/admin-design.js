@@ -33,6 +33,26 @@
         const content = document.getElementById('wpbody-content');
         if (!content) return;
         adapt(content);
+        const navigation = content.querySelector('.wutm-admin-nav');
+        if (navigation) {
+            const closeGroups = except => navigation.querySelectorAll('details[open]').forEach(group => {
+                if (group !== except) group.open = false;
+            });
+            navigation.querySelectorAll('details').forEach(group => group.addEventListener('toggle', () => {
+                if (group.open) closeGroups(group);
+            }));
+            navigation.addEventListener('keydown', event => {
+                const group = event.target.closest('details[open]');
+                if (event.key === 'Escape' && group) {
+                    event.preventDefault();
+                    group.open = false;
+                    group.querySelector('summary').focus();
+                }
+            });
+            document.addEventListener('click', event => {
+                if (!navigation.contains(event.target)) closeGroups(null);
+            });
+        }
         document.addEventListener('wutm-admin-ui-updated', () => adapt(content));
         const panels = '.card,.wu-mail-panel,.wutm-panel,.wu-info-panel,.wu-stat-box,.wu-moving-form,.wu-moving-preview,.wu-status-table,.atm-card,.wu-seo-card,.monitor-card,.wme-panel,.wutm-policy-panel,.wutm-policy-card,.sac-tools-card,.sac-prompt-card,.wuqsa-card,.wuqs-card,.wutm-hp-panel,.wutm-media-overview-card,.wutm-nmd-panel,.ysch-card,.wutm-coupon-card,.wutm-bacs-panel,.wutm-bacs-card,.wutm-so-panel,.wutm-smart-301-card,.wutm-sp-admin-panel,.wutm-sp-admin-card,.wutm-co-panel,.wutm-sne-panel,.wutm-clo-card,.wutm-smb-panel,.wco-panel,.wutm-pcm-panel,.wutm-sc-panel,.wutm-cache-panel,.wutm-vt-card,.wutm-vt-dashboard-card,.wutm-ordering-panel,.wutm-popup-design,.wutm-license-panel,.wutm-license-block,.wutm-csv-tools,.jmi-panel,.jmi-card,.jmi-pulse-panel';
         // Only top-level module roots: nested legacy screens retain their own layout.

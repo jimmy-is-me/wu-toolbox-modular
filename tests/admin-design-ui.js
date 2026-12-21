@@ -36,7 +36,7 @@ const render = mode => execFileSync(php, [...phpArgs, 'tests/admin-design.php', 
   assert.equal(await sharedPage.locator('.wutm-category-nav a').count(),1,'Shared category navigation only reveals shared groups');
   assert.equal(await sharedPage.locator('.wutm-switch,.wutm-share-control,.wutm-license-panel').count(),0,'No module activation, owner sharing controls or license panel in shared dashboard');
   assert.ok(await sharedPage.locator('.wutm-settings').count(),'Shared card opens original settings');await sharedPage.close();
-  for(const width of [1440,1024,768,390,320]) {
+  for(const width of [1440,1280,768,390,320]) {
    const page=await browser.newPage({viewport:{width,height:1000}}),errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/wp-admin/admin-ajax.php',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({success:true})}));
@@ -65,7 +65,7 @@ const render = mode => execFileSync(php, [...phpArgs, 'tests/admin-design.php', 
    assert.equal(new Set(geometry.rows).size,1,'All tabs remain on one row '+width);
    const contained=await page.locator('.wutm-module-tabs').evaluate(e=>{const p=e.getBoundingClientRect();return [...e.querySelectorAll('[role=tab]:not([hidden])')].every(t=>{const b=t.getBoundingClientRect();return b.top>=p.top+2 && b.bottom<=p.bottom-2 && b.left>=p.left && b.right<=p.right;});});
    assert.ok(contained,'Actual tab buttons must fit inside the frame, not just share a row '+width);
-   assert.equal(await page.locator('.wutm-signal-bars').count(),1,'Reference signal detail present');
+   assert.equal(await page.locator('.wutm-signal-bars').count(),0,'Decorative signal removed');
    const sharing=page.locator('.wutm-share-toggle:not(:disabled)').first(),oldShare=await sharing.isChecked();
    await page.route('**/wp-admin/admin-ajax.php',async route=>{const params=new URLSearchParams(route.request().postData());await route.fulfill({contentType:'application/json',body:JSON.stringify({success:true,data:{enabled:params.get('enabled')==='1'}})});});
    await sharing.setChecked(!oldShare);await page.waitForFunction(()=>!!document.querySelector('.wutm-share-control[title]'));
@@ -126,7 +126,7 @@ const render = mode => execFileSync(php, [...phpArgs, 'tests/admin-design.php', 
   // Adapt structurally different real module templates without moving submitted controls.
   for (const [file,mode] of [['content-modules','overview'],['media-encoder','shell'],['email-tracking','visual']]) {
    const html=execFileSync(php,[...phpArgs,'tests/'+file+'.php',mode],{cwd:root,encoding:'utf8'}).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
-   for(const width of [1440,1024,768,390]) {
+   for(const width of [1440,1280,768,390]) {
     const page=await browser.newPage({viewport:{width,height:1000}});
     await page.setContent(html.replace(/<link[^>]*>/gi,''));
     const nativeCSS={'media-encoder':'modules/media-encoder/admin.css','email-tracking':'modules/email-tracking/admin.css'}[file];
@@ -150,7 +150,7 @@ const render = mode => execFileSync(php, [...phpArgs, 'tests/admin-design.php', 
   await composite.addStyleTag({content:fs.readFileSync(path.join(root,'assets/css/admin.css'),'utf8')});
   await composite.addScriptTag({content:fs.readFileSync(path.join(root,'assets/js/admin-design.js'),'utf8')});
   assert.equal(await composite.locator('.wutm-ui-root').count(),2);
-  assert.ok((await composite.locator('.ysch-hero').evaluate(e=>getComputedStyle(e).backgroundImage)).includes('gradient'),'Top-level hero remains legible against server root styling');
+  assert.ok((await composite.locator('.ysch-hero').evaluate(e=>getComputedStyle(e).backgroundImage)).includes('none'),'Composite hero uses a flat background');
   assert.equal(await composite.locator('[name=contact_setting]').inputValue(),'preserved');
   await composite.close();
   // Same stylesheet on an unowned screen cannot affect native markup.

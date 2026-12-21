@@ -58,6 +58,7 @@ final class WUTM_GitHub_Release_Updater {
         $release_notes = !empty($release['body']) ? wp_kses_post(wpautop($release['body'])) : '';
 
 		$changelog = '
+            <h4>4.6.5</h4><ul><li>更新 Toolbox 自有後台版型、依權限顯示的設定導覽與窄畫面表格。</li><li>整理媒體編碼器、物流白名單、PAYUNi 定期訂閱及管理員開放清單。</li></ul>
             <h4>4.6.4</h4><ul><li>媒體編碼器改為使用站點字型或按需安裝備用字型。升級前請保留原字型及授權檔至 wp-content/wutm-fonts。</li></ul>
             <h4>4.6.3</h4><ul><li>修正 MySQL 8 的媒體工作資料表建立，避免讀取媒體時重複提交批次。</li></ul>
             <h4>4.6.2</h4><ul><li>媒體庫新增單張處理與狀態，媒體編碼器保存跨頁批次工作及結果。</li><li>新增分批重複媒體檢查，分開統計共用檔案、舊檔與私人備份。</li></ul>

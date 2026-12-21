@@ -34,7 +34,7 @@ function wutm_render_sharing_overview(): void {
         ][$view]); ?></p>
         <p><input type="search" placeholder="搜尋功能或分類" aria-label="搜尋功能或分類"> <a class="button" href="<?php echo esc_url(admin_url('admin.php?page=wu-toolbox-modular')); ?>">返回全部模組</a></p>
         <p role="status" aria-live="polite"></p>
-        <table class="widefat striped">
+        <div class="wutm-ui-table-scroll" tabindex="0" role="region" aria-label="開放狀態表格"><table class="widefat striped">
         <thead><tr><th>分類</th><th>功能</th><th>開放設定</th></tr></thead>
         <tbody>
         <?php foreach ($lists[$view] as $key=>$module): ?>
@@ -46,7 +46,7 @@ function wutm_render_sharing_overview(): void {
             <?php endif; ?>
             </td></tr>
         <?php endforeach; ?>
-        </tbody></table>
+        </tbody></table></div>
         <p data-empty <?php if ($lists[$view]) echo 'hidden'; ?>>此清單目前沒有符合的功能。</p>
     </div>
     <?php

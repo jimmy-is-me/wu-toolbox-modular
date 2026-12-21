@@ -1,8 +1,9 @@
 <?php
-/** Tech Precision presentation adapter. Never changes module options or callbacks. */
+/** Shared administration layout for Toolbox-owned pages. */
 defined('ABSPATH') || exit;
 add_action('all_admin_notices', static function (): void {
     if (!wutm_admin_design_screen()) return;
+    if (function_exists('wutm_render_admin_navigation')) wutm_render_admin_navigation();
     require_once __DIR__ . '/admin-guides.php';
     wutm_settings_guide();
 });
@@ -20,8 +21,12 @@ function wutm_admin_design_screen(): bool {
     if (!is_admin()) return false;
     $screen = get_current_screen();
     if (!$screen || empty($screen->id)) return false;
+    return wutm_admin_design_hook((string) $screen->id);
+}
+
+function wutm_admin_design_hook(string $screen_id): bool {
     global $wp_filter;
-    $hook = $wp_filter[(string) $screen->id] ?? null;
+    $hook = $wp_filter[$screen_id] ?? null;
     if (!$hook || empty($hook->callbacks)) return false;
     foreach ($hook->callbacks as $callbacks) {
         foreach ($callbacks as $entry) {

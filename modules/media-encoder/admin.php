@@ -269,14 +269,13 @@ function wutm_media_settings_page(): void {
     $engine = implode(' / ', array_filter([$status['imagick_webp'] ? 'Imagick' : '', $status['gd_webp'] ? 'GD' : '']));
     ?>
     <div class="wrap wutm-media" id="wutm-media" data-supported="<?php echo $status['supported'] ? '1' : '0'; ?>">
-      <header class="wme-top"><div class="wme-brand"><span>W</span> WU <b>/ MEDIA ENCODER</b></div><div class="wme-system"><i></i><?php echo $status['supported'] ? 'WebP 引擎可用' : '尚無可用 WebP 引擎'; ?></div></header>
+      <div class="wme-heading"><div><h1>媒體編碼器</h1><p>設定圖片轉換、尺寸、浮水印及批次工作。</p></div><a class="wme-button" href="<?php echo esc_url(admin_url('upload.php')); ?>">開啟媒體庫 ↗</a></div>
       <nav class="wme-tabs" role="tablist" aria-label="媒體編碼器">
         <?php foreach (['overview'=>'總覽','dimensions'=>'圖片尺寸','settings'=>'格式轉換','stamp'=>'自動浮水印','privacy'=>'EXIF 隱私','backup'=>'原始圖片備份','library'=>'批次處理','duplicates'=>'重複媒體檢查','log'=>'處理紀錄'] as $key=>$label): ?>
           <button type="button" role="tab" id="wme-tab-<?php echo esc_attr($key); ?>" data-tab="<?php echo esc_attr($key); ?>" aria-selected="<?php echo $key==='overview'?'true':'false'; ?>" aria-controls="wme-<?php echo esc_attr($key); ?>"><?php echo esc_html($label); ?></button>
         <?php endforeach; ?>
       </nav>
       <main class="wme-main">
-        <div class="wme-heading"><div><div class="wme-eyebrow">IMAGE OPTIMIZATION STUDIO</div><h1>媒體編碼器</h1><p>更輕盈的圖片，更清楚的媒體管理。</p></div><a class="wme-button" href="<?php echo esc_url(admin_url('upload.php')); ?>">開啟媒體庫 ↗</a></div>
         <?php if (isset($_GET['updated'])): ?><div class="wme-message" role="status">設定已成功儲存。</div><?php endif; ?>
         <div id="wme-message" class="wme-message" role="status" aria-live="polite" hidden></div>
         <section class="wme-job" id="wme-scan" hidden aria-label="全庫讀取進度"><div class="wme-row"><strong id="wme-scan-label" role="status" aria-live="polite">準備讀取</strong><div class="wme-actions"><button type="button" class="wme-button" id="wme-scan-stop" disabled>停止讀取</button><button type="button" class="wme-button wme-primary" id="wme-scan-resume" hidden>繼續讀取</button></div></div><p>每批最多 20 筆；只讀取媒體庫紀錄，不會轉換檔案。頁面開啟時會分批讀取，暫停後可接續；清單仍維持分頁，避免一次塞入所有檔案。</p></section>
@@ -299,7 +298,7 @@ function wutm_media_settings_page(): void {
           <select id="wme-operation" aria-label="操作"><option value="stamp">套用 / 重套浮水印</option><option value="remove">移除浮水印</option><option value="convert">轉換 WebP</option><option value="clean">清理 EXIF</option><option value="restore">還原原圖</option></select>
           <button type="button" class="wme-button" id="wme-run">處理已選圖片</button></div>
           <p>建立工作時固定選取及已儲存的設定。處理後附件使用新網址，已寫入文章的舊網址和縮圖仍可能顯示舊檔。還原可能公開原始 EXIF。</p>
-          <div class="wme-panel"><table class="wme-table"><thead><tr><th>檔案 / FILE</th><th>容量 / 格式</th><th>狀態</th><th>操作</th></tr></thead><tbody id="wme-rows"><tr><td colspan="4" class="wme-empty">請按「讀取最近圖片」或「重新讀取」。</td></tr></tbody></table><div class="wme-table-footer"><span id="wme-results">每頁最多 20 張 · 按需讀取</span><div class="wme-actions"><button type="button" class="wme-button" id="wme-prev" disabled>上一頁</button><button type="button" class="wme-button" id="wme-next" disabled>下一頁</button></div></div></div>
+          <div class="wme-panel"><div class="wme-table-scroll" tabindex="0" role="region" aria-label="媒體批次清單"><table class="wme-table"><thead><tr><th>檔案 / FILE</th><th>容量 / 格式</th><th>狀態</th><th>操作</th></tr></thead><tbody id="wme-rows"><tr><td colspan="4" class="wme-empty">請按「讀取最近圖片」或「重新讀取」。</td></tr></tbody></table></div><div class="wme-table-footer"><span id="wme-results">每頁最多 20 張 · 按需讀取</span><div class="wme-actions"><button type="button" class="wme-button" id="wme-prev" disabled>上一頁</button><button type="button" class="wme-button" id="wme-next" disabled>下一頁</button></div></div></div>
           <p class="wme-footnote">WebP 轉換支援 JPEG 與 PNG。浮水印操作另支援 WebP。媒體庫有單張操作，批次保留舊網址及縮圖。</p>
         </section>
         <section id="wme-duplicates" role="tabpanel" aria-labelledby="wme-tab-duplicates" hidden>

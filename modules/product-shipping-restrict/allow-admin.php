@@ -78,9 +78,9 @@ function wcpsr_page(){
         update_option('wcpsr_whitelist',$rules,false);
         echo '<div class="notice notice-success"><p>物流模式已儲存。</p></div>';
     }
-    echo '<div id="wcpsr-list"><h3>第一次設定專屬配送</h3><ol><li>先到 WooCommerce 的運送區域新增並啟用配送方式。若要免運，可將單一費率設為 0。白名單只限制使用資格，不改運費。請留意，白名單生效前其他商品也可能使用新配送方式。</li><li>在下表核對區域和配送方式，按「設定」，選「白名單模式」，再按「儲存物流設定」。</li><li>下方出現「管理商品」後，搜尋品名、SKU 或 ID，勾選商品並按「加入白名單」，立即生效。</li></ol><p>白名單為空時，配送方式立即隱藏。每個包裹內所有實體商品都須獲授權，且仍須符合原物流與溫層限制。</p>';
-    echo '<p><strong>停用模組或恢復一般模式，可能讓所有商品重新使用原本的專屬物流。</strong> 恢復一般模式會清除分類與專屬選項，保留直接授權。</p>';
-    echo '<div class="rail"><table class="widefat striped"><thead><tr><th>運送區域</th><th>配送方式</th><th>使用模式</th><th>直接加入數（不含繼承）</th><th>操作</th></tr></thead><tbody>';
+    echo '<div id="wcpsr-list"><details class="wutm-task-guide" open><summary>第一次設定專屬配送</summary><ol><li>先到 WooCommerce 的運送區域新增並啟用配送方式。若要免運，可將單一費率設為 0。白名單只限制使用資格，不改運費。請留意，白名單生效前其他商品也可能使用新配送方式。</li><li>在下表核對區域和配送方式，按「設定」，選「白名單模式」，再按「儲存物流設定」。</li><li>下方出現「管理商品」後，搜尋品名、SKU 或 ID，勾選商品並按「加入白名單」，立即生效。</li></ol><p>白名單為空時，配送方式立即隱藏。每個包裹內所有實體商品都須獲授權，且仍須符合原物流與溫層限制。</p>';
+    echo '<p><strong>停用模組或恢復一般模式，可能讓所有商品重新使用原本的專屬物流。</strong> 恢復一般模式會清除分類與專屬選項，保留直接授權。</p></details>';
+    echo '<div class="rail" tabindex="0" role="region" aria-label="物流白名單表格"><table class="widefat striped"><thead><tr><th>運送區域</th><th>配送方式</th><th>使用模式</th><th>直接加入數（不含繼承）</th><th>操作</th></tr></thead><tbody>';
     $counts=$wpdb->get_results($wpdb->prepare("SELECT m.meta_key,COUNT(DISTINCT p.ID) qty FROM {$wpdb->postmeta} m JOIN {$wpdb->posts} p ON p.ID=m.post_id WHERE m.meta_key LIKE %s AND m.meta_value='yes' AND p.post_type IN ('product','product_variation') AND p.post_status NOT IN ('trash','auto-draft') GROUP BY m.meta_key",$wpdb->esc_like('_wcpsr_grant_').'%'),OBJECT_K);
     foreach ($methods as $key=>$m) {
         $on=isset($rules[$key]);
@@ -91,15 +91,15 @@ function wcpsr_page(){
     $rule=$rules[$current]??null;
     $m=$methods[$current];
     ?>
-    <form id="policy" method="post">
+    <form id="policy" class="wutm-ui-panel" method="post">
     <h2><?php echo esc_html($m['zone'].' / '.$m['label']); ?></h2>
     <?php wp_nonce_field('wcpsr_mode'); ?>
     <input type="hidden" name="method" value="<?php echo esc_attr($current); ?>">
-    <select name="wcpsr_mode" aria-label="使用模式"><option value="normal">一般模式</option><option value="allow" <?php selected((bool)$rule); ?>>白名單模式</option></select>
+    <div class="wutm-setting-row"><label for="wcpsr-mode">使用模式</label><div class="wutm-setting-fields"><select name="wcpsr_mode" id="wcpsr-mode"><option value="normal">一般模式</option><option value="allow" <?php selected((bool)$rule); ?>>白名單模式</option></select>
     <label><input type="checkbox" name="only" <?php checked(!empty($rule['only'])); ?>> 符合資格時，僅顯示此專屬物流</label>
     <p>不勾選時，顧客仍可選一般配送。勾選後，若只有年菜獲授權，單買一份或多份年菜時只顯示可用的專屬配送。同一包裹混入未授權實體商品時，這項配送就會隱藏。</p>
-    <p>專屬物流不可用時，仍保留符合條件的一般物流。同時符合多個專屬物流時全部保留。</p>
-    <details><summary>授權商品分類（已選 <?php echo count($rule['cats']??[]); ?>）</summary>
+    <p>專屬物流不可用時，仍保留符合條件的一般物流。同時符合多個專屬物流時全部保留。</p></div></div>
+    <details class="wutm-setting-fields"><summary>授權商品分類（已選 <?php echo count($rule['cats']??[]); ?>）</summary>
     <p>直接屬於勾選分類的商品及未來新增商品皆可使用。子分類請另外勾選。</p>
     <?php foreach (get_terms(['taxonomy'=>'product_cat','hide_empty'=>false]) as $term): ?>
     <label><input type="checkbox" name="cats[]" value="<?php echo (int)$term->term_id; ?>" <?php checked(in_array($term->term_id,$rule['cats']??[],true)); ?>> <?php echo esc_html($term->name); ?></label>
@@ -107,15 +107,15 @@ function wcpsr_page(){
     <p>模式及分類需儲存才生效。<?php if (!$rule): ?><strong>請先選擇白名單模式並儲存，才會出現「管理商品」。</strong><?php endif; ?></p>
     <?php submit_button('儲存物流設定'); ?></form>
     <?php if ($rule): ?>
-    <section data-method="<?php echo esc_attr($current); ?>">
+    <section class="wutm-ui-panel" data-method="<?php echo esc_attr($current); ?>">
     <h2>管理商品 · 授權統計 <span id="pfs-count"></span></h2>
     <p>加入與移除立即生效。數量只計直接授權的商品與規格，移除不會刪除商品，也不會取消來自主商品或分類的授權。</p>
-    <input id="pfs-q" type="search" placeholder="商品名稱、SKU 或 ID" aria-label="搜尋商品">
+    <div class="wutm-section-actions"><input id="pfs-q" type="search" placeholder="商品名稱、SKU 或 ID" aria-label="搜尋商品">
     <select id="pfs-scope" aria-label="範圍"><option value="eligible">所有已授權（含主商品與分類）</option><option value="enabled">直接授權</option><option value="search">全部商品與規格</option></select>
     <select id="pfs-type" aria-label="類型"><option value="">全部類型</option><option value="product">商品</option><option value="variation">個別規格</option></select>
-    <button class="button button-primary" data-do="yes">加入白名單</button> <button class="button" data-do="no">移除直接授權</button>
+    <button class="button button-primary" data-do="yes">加入白名單</button> <button class="button" data-do="no">移除直接授權</button></div>
     <p id="pfs-result" role="status"></p>
-    <div class="rail"><table class="widefat striped"><thead><tr><th><input type="checkbox" id="pfs-all" aria-label="全選本頁"></th><th>商品 / SKU</th><th>規格</th><th>分類</th><th>價格</th><th>庫存</th><th>授權來源與限制</th><th>操作</th></tr></thead><tbody></tbody></table></div>
+    <div class="rail" tabindex="0" role="region" aria-label="物流白名單表格"><table class="widefat striped"><thead><tr><th><input type="checkbox" id="pfs-all" aria-label="全選本頁"></th><th>商品 / SKU</th><th>規格</th><th>分類</th><th>價格</th><th>庫存</th><th>授權來源與限制</th><th>操作</th></tr></thead><tbody></tbody></table></div>
     <button id="pfs-prev" class="button">上一頁</button> <span id="pfs-page"></span> <button id="pfs-next" class="button">下一頁</button>
     </section>
     <?php endif; echo '</div>';

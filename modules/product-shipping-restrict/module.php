@@ -570,7 +570,7 @@ class WC_Product_Shipping_Restrict {
 				<div class="tablenav-pages"><?php echo $page_links; ?></div>
 			</div>
 
-			<table class="wp-list-table widefat fixed striped table-view-list">
+			<div class="wutm-ui-table-scroll" tabindex="0" role="region" aria-label="商品物流限制表格"><table class="wp-list-table widefat fixed striped table-view-list">
 				<thead>
 					<tr>
 						<th style="width:60px;">圖片</th>
@@ -639,7 +639,7 @@ class WC_Product_Shipping_Restrict {
 					<tr><td colspan="4">目前沒有符合的商品。</td></tr>
 				<?php endif; ?>
 				</tbody>
-			</table>
+			</table></div>
 
 			<div class="tablenav bottom">
 				<div class="tablenav-pages"><?php echo $page_links; ?></div>

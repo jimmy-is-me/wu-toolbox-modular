@@ -36,7 +36,51 @@ final class WUTM_PAYUNi_Subscriptions {
         if(!current_user_can('manage_options'))return;
         wutm_admin_page_open('PAYUNi 定期訂閱','信用卡首期付款、3D 驗證、排程續扣與失敗對帳；使用 WooCommerce 傳統結帳與訂閱商品。幣別須為新台幣，金額須為整數且至少 NT$10。');
         if(!class_exists('WUTM_SUB_PAYUNI_Gateway')){echo '<p>'.esc_html(self::$problem?:'訂閱付款尚未載入，請檢查訂閱引擎及外掛衝突。').'</p>';wutm_admin_page_close();return;}
-        echo '<p><a class="button" href="'.esc_url(admin_url('admin.php?page=wu-payuni-subscription-list')).'">訂閱管理</a> <a class="button" href="'.esc_url(admin_url('edit.php?post_type=product')).'">訂閱商品設定</a></p><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="wutm_subscription_save">';wp_nonce_field('wutm_subscription_save');(new WUTM_SUB_PAYUNI_Gateway())->admin_options();submit_button('儲存訂閱付款設定');echo '</form><p>預設使用沙盒；請先完成首刷、3D 通知、續扣、停止續訂及失敗對帳測試。正式環境須 HTTPS。本模組沿用來源的本站信用卡輸入流程，不是跳轉至金流收款頁；訂閱金鑰與一般 PAYUNi 付款設定分開。</p>';wutm_admin_page_close();
+        $gateway=new WUTM_SUB_PAYUNI_Gateway();
+        $fields=$gateway->get_form_fields();
+        $groups=[
+            ['付款環境','啟用訂閱付款後，請先在沙盒完成首期付款與續扣測試。',['enabled','testmode']],
+            ['結帳顯示與驗證','顧客會看到此付款方式的名稱及說明。請依商店設定確認 3D 驗證。',['title','description','auth3d']],
+            ['沙盒商店資料','使用 PAYUNi 提供的測試商店資料。',['merchant_test','hash_key_test','hash_iv_test']],
+            ['正式商店資料','正式環境須使用 HTTPS。這組金鑰與一般 PAYUNi 付款設定獨立。',['merchant','hash_key','hash_iv']],
+        ];
+        ?>
+        <section class="wutm-ui-panel">
+            <h2>管理入口</h2>
+            <p>查閱訂閱商品、續扣日期與付款狀態。</p>
+            <div class="wutm-section-actions">
+                <a class="button" href="<?php echo esc_url(admin_url('admin.php?page=wu-payuni-subscription-list')); ?>">訂閱管理</a>
+                <a class="button" href="<?php echo esc_url(admin_url('edit.php?post_type=product')); ?>">訂閱商品設定</a>
+            </div>
+        </section>
+        <form class="wutm-subscription-settings" method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+            <input type="hidden" name="action" value="wutm_subscription_save">
+            <?php wp_nonce_field('wutm_subscription_save'); ?>
+            <?php foreach ($groups as [$heading,$description,$keys]):
+                $sectionFields=array_intersect_key($fields,array_flip($keys));
+                if (!$sectionFields) continue;
+                $fields=array_diff_key($fields,$sectionFields);
+                ?>
+                <section class="wutm-ui-panel">
+                    <h2><?php echo esc_html($heading); ?></h2>
+                    <p><?php echo esc_html($description); ?></p>
+                    <table class="form-table" role="presentation"><tbody>
+                    <?php $gateway->generate_settings_html($sectionFields); ?>
+                    </tbody></table>
+                </section>
+            <?php endforeach; ?>
+            <?php if ($fields): ?>
+                <section class="wutm-ui-panel"><h2>其他設定</h2>
+                    <table class="form-table" role="presentation"><tbody>
+                    <?php $gateway->generate_settings_html($fields); ?>
+                    </tbody></table>
+                </section>
+            <?php endif; ?>
+            <?php submit_button('儲存訂閱付款設定'); ?>
+        </form>
+        <p>請先測試首刷、3D 通知、續扣、停止續訂及失敗對帳。訂閱結帳會在本站輸入信用卡資料。</p>
+        <?php
+        wutm_admin_page_close();
     }
 }
 add_action('plugins_loaded',[WUTM_PAYUNi_Subscriptions::class,'engine'],1);
