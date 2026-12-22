@@ -67,7 +67,7 @@ function wutm_render_admin_page_content(): void {
         }
     }
     if (!wutm_admin_menu_editor_can_edit()) {
-        unset($modules['admin-menu-editor'], $groups['後台介面']['admin-menu-editor']);
+        unset($modules['admin-menu-editor'], $groups[wutm_module_category('admin-menu-editor')]['admin-menu-editor']);
     }
     // Resolve optional plugin status before rendering any mutable controls.
     foreach ($modules as $key => $module) {
@@ -94,6 +94,11 @@ function wutm_render_admin_page_content(): void {
             <?php endforeach; ?>
           </div>
         </form>
+        <label class="wutm-category-picker">模組分類 <select id="wutm-category-select"><option value="">全部分類</option>
+          <?php foreach ($groups as $group => $items): if (!$items) continue; ?>
+            <option value="<?php echo esc_attr(substr(sha1($group),0,12)); ?>"><?php echo esc_html($group); ?></option>
+          <?php endforeach; ?>
+        </select></label>
         <nav class="wutm-category-nav" aria-label="模組分類快速導覽">
           <?php foreach ($groups as $group => $items): if (!$items) continue; ?>
             <a href="#wutm-group-<?php echo esc_attr(substr(sha1($group), 0, 12)); ?>"><?php echo esc_html($group); ?></a>
@@ -119,7 +124,7 @@ function wutm_render_admin_page_content(): void {
             $available = $is_navigation ? $parent_enabled : ($module_dependency_available && $plugin_dependency_available && (empty($module['min_php']) || version_compare(PHP_VERSION, $module['min_php'], '>=')) && (!$requires || ($requires === 'woocommerce' && class_exists('WooCommerce')) || ($requires === 'translatepress' && class_exists('TRP_Translate_Press'))));
             $settings_url = wutm_module_settings_url($module, $key);
         ?>
-        <article id="wutm-module-<?php echo esc_attr($key); ?>" class="wutm-card <?php echo $on ? 'on' : ''; ?>" tabindex="-1" data-module-name="<?php echo esc_attr($module['name']); ?>" data-search="<?php echo esc_attr($module['name'] . ' ' . $module['description'] . ' ' . ($module['search_keywords'] ?? '')); ?>" data-settings-url="<?php echo esc_url($settings_url); ?>" data-navigation="<?php echo $is_navigation ? '1' : '0'; ?>"><div class="wutm-icon"><?php echo wutm_module_icon($key,$module); ?></div><div class="wutm-card-body"><h3><?php echo esc_html($module['name']); ?><?php if (!empty($module['development'])) : ?> <span class="wutm-development-badge">開發中</span><?php endif; ?><?php if (!empty($module['tag'])) : ?> <span class="wutm-card-badge"><?php echo esc_html($module['tag']); ?></span><?php endif; ?><?php if (!empty($module['badge'])) : ?> <span class="wutm-card-badge"><?php echo esc_html($module['badge']); ?></span><?php endif; ?><?php if ($is_navigation) : ?> <span class="wutm-card-badge">連接器功能</span><?php endif; ?><?php if ($third_party_active) : ?> <span class="wutm-card-badge">已開啟</span><?php endif; ?></h3><p><?php echo esc_html($module['description']); ?></p><?php wutm_admin_guide($key); if (!$available): ?><small><?php echo $requires_plugin !== '' ? '請先安裝並啟用 WU AI Card 外掛' : ($is_navigation ? '請先啟用 AI 連接器' : ($requires_module !== '' ? '請先啟用「' . esc_html($modules[$requires_module]['name'] ?? $requires_module) . '」' : '需要 ' . esc_html($requires === 'translatepress' ? 'TranslatePress Multilingual' : 'WooCommerce'))); ?></small><?php elseif (!$licensed && !$on): ?><small>完成授權後可啟用</small><?php endif; ?><div class="wutm-card-actions"><?php if (!$dashboard_degraded) wutm_render_module_share($key, $module, $on && $available); ?><?php if (($module_enabled || (!empty($module['settings_when_active']) && $third_party_active)) && $available): ?><a class="wutm-settings" href="<?php echo esc_url($settings_url); ?>"><?php echo esc_html($module['settings_label'] ?? ($is_navigation ? '開啟' : '設定')); ?></a><?php endif; ?></div></div><?php if (!$shared_view): ?><label class="wutm-switch"><input type="checkbox" role="switch" aria-label="<?php echo esc_attr($module['name']); ?>" data-module="<?php echo esc_attr($key); ?>" <?php checked($on); disabled($dashboard_degraded || !$available || $third_party_active || (!$licensed && !$on)); ?>><span aria-hidden="true"></span><small class="wutm-toggle-label" aria-hidden="true"></small></label><?php endif; ?></article>
+        <article id="wutm-module-<?php echo esc_attr($key); ?>" class="wutm-card <?php echo $on ? 'on' : ''; ?>" tabindex="-1" data-module-name="<?php echo esc_attr($module['name']); ?>" data-search="<?php echo esc_attr($key . ' ' . $group . ' ' . $module['group'] . ' ' . $module['name'] . ' ' . $module['description'] . ' ' . ($module['search_keywords'] ?? '')); ?>" data-settings-url="<?php echo esc_url($settings_url); ?>" data-navigation="<?php echo $is_navigation ? '1' : '0'; ?>"><div class="wutm-icon"><?php echo wutm_module_icon($key,$module); ?></div><div class="wutm-card-body"><h3><?php echo esc_html($module['name']); ?><?php if (!empty($module['development'])) : ?> <span class="wutm-development-badge">開發中</span><?php endif; ?><?php if (!empty($module['tag'])) : ?> <span class="wutm-card-badge"><?php echo esc_html($module['tag']); ?></span><?php endif; ?><?php if (!empty($module['badge'])) : ?> <span class="wutm-card-badge"><?php echo esc_html($module['badge']); ?></span><?php endif; ?><?php if ($is_navigation) : ?> <span class="wutm-card-badge">連接器功能</span><?php endif; ?><?php if ($third_party_active) : ?> <span class="wutm-card-badge">已開啟</span><?php endif; ?></h3><p><?php echo esc_html($module['description']); ?></p><?php wutm_admin_guide($key); if (!$available): ?><small><?php echo $requires_plugin !== '' ? '請先安裝並啟用 WU AI Card 外掛' : ($is_navigation ? '請先啟用 AI 連接器' : ($requires_module !== '' ? '請先啟用「' . esc_html($modules[$requires_module]['name'] ?? $requires_module) . '」' : '需要 ' . esc_html($requires === 'translatepress' ? 'TranslatePress Multilingual' : 'WooCommerce'))); ?></small><?php elseif (!$licensed && !$on): ?><small>完成授權後可啟用</small><?php endif; ?><div class="wutm-card-actions"><?php if (!$dashboard_degraded) wutm_render_module_share($key, $module, $on && $available); ?><?php if (($module_enabled || (!empty($module['settings_when_active']) && $third_party_active)) && $available): ?><a class="wutm-settings" href="<?php echo esc_url($settings_url); ?>"><?php echo esc_html($module['settings_label'] ?? ($is_navigation ? '開啟' : '設定')); ?></a><?php endif; ?></div></div><?php if (!$shared_view): ?><label class="wutm-switch"><input type="checkbox" role="switch" aria-label="<?php echo esc_attr($module['name']); ?>" data-module="<?php echo esc_attr($key); ?>" <?php checked($on); disabled($dashboard_degraded || !$available || $third_party_active || (!$licensed && !$on)); ?>><span aria-hidden="true"></span><small class="wutm-toggle-label" aria-hidden="true"></small></label><?php endif; ?></article>
             <?php endforeach; ?></div></section><?php endforeach; ?>
       </div>
       <?php if (!$shared_view) echo wutm_dashboard_fragment('license-panel', static function (): void { WUTM_License_Manager::instance()->render_panel(); }); ?>
@@ -132,6 +137,8 @@ function wutm_render_admin_page_content(): void {
         if(slot) document.querySelectorAll('#wpbody-content > .notice,.wutm-wrap > .notice,.wutm-header .notice').forEach(function(n){if(!slot.contains(n))slot.appendChild(n);});
         const form=document.querySelector('.wutm-module-search'),input=document.getElementById('wutm-module-search-input'),tabs=Array.from(document.querySelectorAll('.wutm-module-tab')),results=document.querySelector('.wutm-search-results'),status=document.querySelector('.wutm-search-status'),list=document.querySelector('.wutm-search-result-list');
         let activeFilter='all';
+        const categorySelect=document.getElementById('wutm-category-select');
+        categorySelect.addEventListener('change',applyFilter);
         const tabList=document.querySelector('.wutm-module-tabs'),panels=document.getElementById('wutm-module-panels');
         function clearMatches(){document.querySelectorAll('.wutm-card.is-search-match').forEach(function(card){card.classList.remove('is-search-match');});}
         function applyFilter(){
@@ -142,7 +149,9 @@ function wutm_render_admin_page_content(): void {
                     card.hidden=activeFilter==='enabled'&&!card.classList.contains('on')||activeFilter==='disabled'&&card.classList.contains('on')||activeFilter==='shared'&&!card.querySelector('.wutm-share-toggle:checked');
                     if(!card.hidden)visible++;
                 });
-                group.hidden=visible===0;totalVisible+=visible;
+                const matchesCategory=!categorySelect.value||group.id==='wutm-group-'+categorySelect.value;
+                group.hidden=visible===0||!matchesCategory;
+                if(!group.hidden)totalVisible+=visible;
                 const link=document.querySelector('.wutm-category-nav a[href="#'+group.id+'"]');if(link)link.hidden=group.hidden;
             });
             const cards=Array.from(document.querySelectorAll('.wutm-card')).filter(function(card){return card.dataset.navigation!=='1';});
@@ -199,7 +208,7 @@ function wutm_render_admin_page_content(): void {
                 e.preventDefault();clearMatches();list.replaceChildren();
                 const raw=input.value.trim(),query=raw.toLocaleLowerCase();
                 if(!query){results.hidden=false;status.textContent='請輸入要尋找的功能名稱。';input.focus();return;}
-                const matches=Array.from(document.querySelectorAll('.wutm-card:not([hidden])')).filter(function(card){return (card.dataset.search||'').toLocaleLowerCase().includes(query);});
+                const matches=Array.from(document.querySelectorAll('.wutm-module-group:not([hidden]) .wutm-card:not([hidden])')).filter(function(card){return (card.dataset.search||'').toLocaleLowerCase().includes(query);});
                 results.hidden=false;
                 if(!matches.length){status.textContent='找不到符合「'+raw+'」的功能。';return;}
                 status.textContent='已找到 '+matches.length+' 筆：'+matches.map(function(card){return card.dataset.moduleName||'';}).join('、');

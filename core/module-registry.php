@@ -129,55 +129,14 @@ function wutm_modules(): array {
     ];
 }
 
+require_once __DIR__ . '/module-categories.php';
+
 function wutm_grouped_modules(): array {
-    $groups = [];
+    $groups = array_fill_keys(array_keys(wutm_presentation_categories()), []);
     foreach (wutm_modules() as $key => $module) {
-        $groups[$module['group']][$key] = $module;
+        $groups[wutm_module_category($key)][$key] = $module;
     }
-
-    $ordered = [];
-    foreach (['後台介面', '內容總覽', '前台介面', '內容管理', 'SEO', 'AI功能', '效能優化'] as $group) {
-        if (!isset($groups[$group])) continue;
-        $ordered[$group] = $groups[$group];
-        unset($groups[$group]);
-    }
-
-    $payments = $groups['電商第三方金物流'] ?? null;
-    $commerce_optimization = $groups['電商優化工具'] ?? null;
-    $testing=$groups['測試工具']??null;unset($groups['測試工具']);
-    $professional = $groups['專業工具'] ?? null;
-    $special = $groups['特殊工具'] ?? null;
-    $web_tools = $groups['網頁工具'] ?? null;
-    $standalone = $groups['獨立外掛'] ?? null;
-    unset($groups['獨立外掛']);
-    unset($groups['電商第三方金物流'], $groups['電商優化工具'], $groups['專業工具'], $groups['特殊工具'], $groups['網頁工具']);
-
-    if ($commerce_optimization !== null && isset($commerce_optimization['wc-optimization-tools'])) {
-        $wc_optimization = $commerce_optimization['wc-optimization-tools'];
-        unset($commerce_optimization['wc-optimization-tools']);
-        $commerce_optimization = ['wc-optimization-tools' => $wc_optimization] + $commerce_optimization;
-    }
-
-    foreach ($groups as $group => $items) {
-        $ordered[$group] = $items;
-        if ($group === '電商工具' && $payments !== null) {
-            $ordered['電商第三方金物流'] = $payments;
-            $payments = null;
-            if ($commerce_optimization !== null) {
-                $ordered['電商優化工具'] = $commerce_optimization;
-                $commerce_optimization = null;
-            }
-        }
-    }
-    if ($payments !== null) $ordered['電商第三方金物流'] = $payments;
-    if ($commerce_optimization !== null) $ordered['電商優化工具'] = $commerce_optimization;
-    if ($professional !== null) $ordered['專業工具'] = $professional;
-    if ($special !== null) $ordered['特殊工具'] = $special;
-    if ($web_tools !== null) $ordered['網頁工具'] = $web_tools;
-    if ($standalone !== null) $ordered['獨立外掛'] = $standalone;
-
-    if($testing!==null){$with_testing=[];foreach($ordered as $name=>$items){$with_testing[$name]=$items;if($name==='電商優化工具')$with_testing['測試工具']=$testing;}if(!isset($with_testing['測試工具']))$with_testing['測試工具']=$testing;$ordered=$with_testing;}
-    return $ordered;
+    return array_filter($groups);
 }
 
 function wutm_get_module(string $key): ?array { $all = wutm_modules(); return $all[$key] ?? null; }

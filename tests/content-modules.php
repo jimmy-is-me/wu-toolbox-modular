@@ -149,7 +149,8 @@ check(!wutm_is_enabled('google-maps')&&!wutm_is_enabled('content-overview'),'New
 check(wutm_modules()['google-maps']['group']==='內容管理','Map card category');
 check(wutm_modules()['content-overview']['group']==='內容總覽','Overview card category');
 check(wutm_modules()['disable-wordpress-updates']['group']==='特殊工具','Updates category');
-check(array_keys(wutm_grouped_modules())[1]==='內容總覽','Overview group follows backend interface');
+$groups=wutm_grouped_modules();
+check(isset($groups['內容管理']['content-overview'],$groups['前台介面與互動']['google-maps']),'Overview and Maps are available in their explicit presentation categories');
 wutm_google_map_register_post_type();wutm_google_map_register_block();wutm_google_map_add_meta_boxes();
 check($post_type_args['wumetax_map']['show_in_menu']==='wu-toolbox-modular','Maps submenu parent');
 check(isset($shortcodes['wumetax_map'],$blocks['wumetax/map'])&&count($meta_boxes)===2,'Original shortcode, dynamic block, both meta boxes preserved');
@@ -238,7 +239,7 @@ $options['wutm_module_google_maps']=1;$options['wutm_module_content_overview']=1
 $submenu['wu-toolbox-modular']=[['WU Toolbox','manage_options','wu-toolbox-modular'],['地圖管理','edit_posts','edit.php?post_type=wumetax_map'],['內容總覽','manage_options','wco-content-overview'],['後台選單編輯器','manage_options','wu-admin-menu-editor']];
 foreach($hooks['admin_menu'][9999] as $callback)$callback();
 $slugs=array_column($submenu['wu-toolbox-modular'],2);
-check(array_search('wu-admin-menu-editor',$slugs)<array_search('wco-content-overview',$slugs)&&array_search('wco-content-overview',$slugs)<array_search('edit.php?post_type=wumetax_map',$slugs),'Grouped Toolbox submenu order includes native map CPT');
+check(array_search('wu-admin-menu-editor',$slugs)<array_search('edit.php?post_type=wumetax_map',$slugs)&&array_search('edit.php?post_type=wumetax_map',$slugs)<array_search('wco-content-overview',$slugs),'Grouped Toolbox submenu order includes native map CPT');
 $entry=array_values(array_filter($submenu['wu-toolbox-modular'],static fn($entry)=>$entry[2]==='edit.php?post_type=wumetax_map'))[0];
 check($entry[0]==='Google 地圖','Native map entry uses card label');
 $styles=[];$_GET=['page'=>'wco-content-overview'];

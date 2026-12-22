@@ -127,8 +127,8 @@ check(!wutm_toolbox_is_owner()&&!wutm_toolbox_hidden()&&wutm_toolbox_can_manage(
 $cleaner = file_get_contents(dirname(__DIR__) . '/modules/admin-bar-cleaner/module.php');
 check(strpos($cleaner, "'wu_hide_wumetax_toolkit',") === false && strpos($cleaner, "delete_option( 'wu_hide_wumetax_toolkit_admin_id'") === false, 'Cleaner saves cannot clear independent visibility or legacy owner');
 require dirname(__DIR__) . '/core/wp-booking-installer.php';
-$groups = array_keys(wutm_grouped_modules());
-check(array_search('獨立外掛', $groups, true) === array_search('網頁工具', $groups, true) + 1, 'Standalone plugin group follows web tools');
+$groups = wutm_grouped_modules();
+check(isset($groups['獨立外掛與網頁工具']['wp-booking'],$groups['獨立外掛與網頁工具']['web-tools']), 'Standalone and web tools keep their existing module identifiers within maintenance');
 $booking_asset = ['name' => 'wp-booking.zip', 'browser_download_url' => 'https://github.com/jimmy-is-me/WP-Booking/releases/download/v1.5.1/wp-booking.zip', 'digest' => 'sha256:' . str_repeat('a', 64)];
 $booking_release = ['tag_name' => 'v1.5.1', 'assets' => [$booking_asset]];
 check(wutm_wp_booking_release_asset($booking_release)['sha256'] === str_repeat('a', 64), 'Booking accepts the exact release asset and digest');

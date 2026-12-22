@@ -155,3 +155,6 @@
 .wutm-admin-screen .wutm-task-guide li { list-style:decimal; margin-bottom:6px; }
 .wutm-admin-screen .wutm-card .wutm-task-guide { margin:0 0 12px; padding:0; background:transparent; border:0; color:var(--wutm-muted); font-size:13px; }
 .wutm-admin-screen .wutm-card .wutm-task-guide summary { color:var(--wutm-primary,#1747ac); }
+
+.wutm-wrap .wutm-category-picker { display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 16px 10px; }
+.wutm-wrap .wutm-category-picker select { max-width:100%; }
