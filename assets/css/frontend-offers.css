@@ -1,0 +1,69 @@
+:where(.wutm-offer-surface,.wutm-loyalty-center,.wutm-coupon-guest,.wutm-offer-blocks,.wutm-fs-notice,.wutm-pfs-message,[data-wutm-pfs]) {
+    --wu-offer-ink:#17191e;
+    --wu-offer-muted:#515d6a;
+    --wu-offer-line:#dce1e7;
+    --wu-offer-accent:#205bb9;
+    --wu-offer-soft:#eef4ff;
+    --wu-offer-radius:12px;
+    min-width:0;
+    overflow-wrap:anywhere;
+    box-sizing:border-box;
+    color:var(--wu-offer-ink);
+}
+.wutm-offer-surface,.wutm-coupon-guest,.wutm-pfs-message:not(:empty),[data-wutm-pfs]:not(:empty) {
+    border:1px solid var(--wu-offer-line);
+    border-radius:var(--wu-offer-radius);
+    background:#fff;
+    padding:clamp(14px,3vw,22px);
+    margin:0 0 16px;
+}
+.wutm-offer-surface :is(h2,h3,h4),.wutm-offer-surface > strong {
+    margin:0 0 .55em;
+    color:var(--wu-offer-ink);
+    line-height:1.35;
+}
+.wutm-offer-surface h3 {font-size:1.05em}
+.wutm-offer-surface p {margin:0 0 .65em}
+.wutm-offer-surface :last-child {margin-bottom:0}
+.wutm-offer-muted,.wutm-coupon-card .wutm-offer-conditions {font-size:.875em;color:var(--wu-offer-muted)}
+.wutm-coupon-guest {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.wutm-coupon-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px}
+.wutm-coupon-card {
+    display:grid;justify-items:start;align-content:start;gap:8px;min-width:0;
+    background:#fff;border:1px solid var(--wu-offer-line);border-radius:10px;padding:16px;
+}
+.wutm-coupon-card :is(p,ul) {margin:0}
+.wutm-coupon-card .wutm-offer-conditions {padding-inline-start:1.15em}
+.wutm-offer-surface .wutm-coupon-group {margin-block:20px}
+.wutm-offer-pill {
+    display:inline-flex;width:fit-content;align-items:center;padding:3px 10px;border-radius:99px;
+    background:var(--wu-offer-soft);color:var(--wu-offer-accent);font-size:.8em;font-weight:700;
+}
+.wutm-offer-pill.is-muted {color:var(--wu-offer-muted);background:#f1f3f6}
+:is(.wutm-offer-surface,.wutm-coupon-guest) .wutm-offer-button {
+    display:inline-flex;align-items:center;justify-content:center;min-height:44px;max-width:100%;
+    padding:7px 13px;border:1px solid #23272f;border-radius:8px;background:#23272f;color:#fff;
+    font:inherit;font-size:.875em;font-weight:650;text-decoration:none;cursor:pointer;
+}
+.wutm-offer-button[aria-disabled="true"] {opacity:.7;cursor:progress}
+:is(.wutm-offer-surface,.wutm-loyalty-center,.wutm-coupon-guest,.wutm-offer-blocks) :is(a,button,input,summary,[tabindex]):focus-visible {
+    outline:3px solid #205bb9;outline-offset:3px;
+}
+.wutm-offer-empty {padding:12px 14px;border:1px dashed var(--wu-offer-line);border-radius:10px;color:var(--wu-offer-muted)}
+.wutm-offer-result:empty,.wutm-pfs-message:empty,[data-wutm-pfs]:empty {display:none}
+.wutm-offer-result:not(:empty) {padding:10px 12px;border:1px solid var(--wu-offer-line);border-radius:8px}
+.wutm-offer-result.is-error,.wutm-offer-surface .wcmp-msg-error {color:#9e2525}
+.wutm-fs-notice {
+    display:block;width:fit-content;max-width:100%;margin-top:6px;padding:4px 8px;
+    border:1px solid var(--wu-offer-line);border-radius:7px;background:var(--wu-fs-bg,#fff);
+    color:var(--wu-fs-text,var(--wu-offer-muted));font-size:.875em;
+}
+.wutm-offer-surface .wcmp-redeem-controls,.wutm-offer-surface .wcmp-input-group,.wutm-offer-surface .wcmp-quick-actions {display:flex;flex-wrap:wrap;gap:8px}
+.wutm-offer-surface .wcmp-redeem-controls {margin-top:12px}
+.wutm-offer-surface .wcmp-input-group input {min-width:0;max-width:100%;width:6em;min-height:44px;border:1px solid var(--wu-offer-line);border-radius:8px}
+.wutm-offer-surface .wcmp-quick-actions .wutm-offer-button {background:#fff;color:var(--wu-offer-ink);border-color:var(--wu-offer-line)}
+.wutm-vip-price {color:#205bb9;font-size:.875em;font-weight:650}
+.wutm-overview-value {font-variant-numeric:tabular-nums;font-size:1.35em}
+.wutm-loyalty-center .wmt-dash-badge-img {width:56px;height:56px;object-fit:cover;border-radius:50%}
+.wutm-loyalty-center .wmt-status-message,.wmt-locked-notice {padding:14px;border:1px solid #dce1e7;border-radius:10px;background:#fff}
+.wutm-loyalty-center .wmt-error {color:#9e2525}

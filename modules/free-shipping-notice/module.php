@@ -1,9 +1,10 @@
 <?php
 defined('ABSPATH') || exit;
+require_once dirname(__DIR__, 2) . '/core/frontend-offers.php';
 
-function wutm_fs_defaults(): array { return ['enabled'=>1,'missing_text'=>'再買 {amount} 即可享免運費！','success_text'=>'您的訂單已達免運門檻！','bg_color'=>'#111111','text_color'=>'#ffffff']; }
+function wutm_fs_defaults(): array { return ['enabled'=>1,'missing_text'=>'再買 {amount} 即可享免運費！','success_text'=>'您的訂單已達免運門檻！','bg_color'=>'#ffffff','text_color'=>'#515d6a']; }
 function wutm_fs_options(): array { return wp_parse_args((array)get_option('wutm_free_shipping_notice',[]),wutm_fs_defaults()); }
-function wutm_fs_sanitize($input): array { $input=is_array($input)?$input:[];return ['enabled'=>empty($input['enabled'])?0:1,'missing_text'=>sanitize_text_field($input['missing_text']??''),'success_text'=>sanitize_text_field($input['success_text']??''),'bg_color'=>sanitize_hex_color($input['bg_color']??'')?:'#111111','text_color'=>sanitize_hex_color($input['text_color']??'')?:'#ffffff']; }
+function wutm_fs_sanitize($input): array { $input=is_array($input)?$input:[];$default=wutm_fs_defaults();return ['enabled'=>empty($input['enabled'])?0:1,'missing_text'=>sanitize_text_field($input['missing_text']??''),'success_text'=>sanitize_text_field($input['success_text']??''),'bg_color'=>sanitize_hex_color($input['bg_color']??'')?:$default['bg_color'],'text_color'=>sanitize_hex_color($input['text_color']??'')?:$default['text_color']]; }
 
 function wutm_fs_add_threshold_field(array $fields): array { $fields['wutm_free_shipping_threshold']=['title'=>'免運門檻 (NT$)','type'=>'price','description'=>'商品金額扣除折價券與新會員優惠後的小計（不含運費及稅）達此金額時，此運送方式自動免運。留空或 0 表示停用。','default'=>'','desc_tip'=>true];return $fields; }
 add_filter('woocommerce_shipping_instance_form_fields_flat_rate','wutm_fs_add_threshold_field');
@@ -80,28 +81,58 @@ add_filter('woocommerce_package_rates', function ($rates, $package) {
     return $rates;
 }, 20, 2);
 
-add_filter('woocommerce_cart_shipping_method_full_label', function ($label, $rate) {
+function wutm_fs_rate_notice($rate): string {
     $options = wutm_fs_options();
-    if (!$options['enabled']) return $label;
-    if (function_exists('wutm_pfs_threshold') && (float)$rate->get_cost()===0.0 && wutm_pfs_cart()[0]) return $label;
+    if (!$options['enabled']) return '';
+    $zero_cost = (float) $rate->get_cost() === 0.0;
+    if (function_exists('wutm_pfs_threshold') && $zero_cost && wutm_pfs_cart()[0]) return '';
 
     if (wutm_fs_is_payuni($rate->method_id)) {
-        $text = wutm_fs_payuni_notice($rate, $options);
+        return wutm_fs_payuni_notice($rate, $options);
     } elseif (wutm_fs_managed_method($rate->method_id)) {
         $threshold = wutm_fs_threshold($rate);
-        if (wutm_fs_has_coupon_free_shipping()) {
-            $text = '已套用免運折價券，此運送方式免運費。';
-        } elseif ($threshold > 0) {
-            $subtotal = wutm_fs_cart_subtotal();
-            $text = $subtotal >= $threshold
-                ? $options['success_text']
-                : wutm_fs_missing_text($options, $threshold - $subtotal);
-        }
+        if ($zero_cost && wutm_fs_has_coupon_free_shipping()) return '已套用免運折價券，此運送方式免運費。';
+        if ($threshold <= 0) return '';
+        $subtotal = wutm_fs_cart_subtotal();
+        if ($subtotal >= $threshold) return $zero_cost ? $options['success_text'] : '';
+        return $zero_cost ? '' : wutm_fs_missing_text($options, $threshold - $subtotal);
     }
+    return '';
+}
 
-    if (empty($text)) return $label;
-    return $label . '<span class="wutm-fs-notice" style="display:block;width:max-content;max-width:100%;margin-top:8px;padding:5px 9px;border-radius:5px;background:' . esc_attr($options['bg_color']) . ';color:' . esc_attr($options['text_color']) . ';font-size:13px;font-weight:400">' . esc_html($text) . '</span>';
+function wutm_fs_selected_rates(): array {
+    if (empty(WC()->session)) return [];
+    $chosen = (array) WC()->session->get('chosen_shipping_methods', []);
+    $rates = [];
+    foreach (WC()->shipping()->get_packages() as $index => $package) {
+        $key = $chosen[$index] ?? '';
+        if (!isset($package['rates'][$key])) return [];
+        $rates[] = $package['rates'][$key];
+    }
+    return $rates;
+}
+
+add_filter('woocommerce_cart_shipping_method_full_label', static function ($label, $rate) {
+    $text = wutm_fs_rate_notice($rate);
+    if ($text === '') return $label;
+    if ((float) $rate->get_cost() > 0) {
+        $selected = wutm_fs_selected_rates();
+        if ($selected && !array_filter($selected, static fn($chosen) => (float) $chosen->get_cost() > 0)) return $label;
+    }
+    $options = wutm_fs_options();
+    return $label . '<span class="wutm-fs-notice" style="--wu-fs-bg:' . esc_attr($options['bg_color']) . ';--wu-fs-text:' . esc_attr($options['text_color']) . '">' . esc_html($text) . '</span>';
 }, 10, 2);
+
+add_filter('wutm_offer_panels', static function (array $panels): array {
+    foreach (wutm_fs_selected_rates() as $rate) {
+        $message = wutm_fs_rate_notice($rate);
+        if ($message !== '') $panels[] = ['title' => '運費提示', 'text' => $rate->get_label() . '：' . $message];
+    }
+    return $panels;
+}, 40);
+add_action('wp_enqueue_scripts', static function (): void {
+    if ((is_cart() || is_checkout()) && wutm_fs_options()['enabled']) wutm_offer_styles();
+});
 
 add_action('admin_init',function():void{register_setting('wutm_fs_group','wutm_free_shipping_notice',['type'=>'array','sanitize_callback'=>'wutm_fs_sanitize','default'=>wutm_fs_defaults()]);});
 add_action('admin_menu',function():void{add_submenu_page('wu-toolbox-modular','免運門檻提示設定','免運門檻提示','manage_woocommerce','wu-free-shipping-notice','wutm_fs_admin_page');});

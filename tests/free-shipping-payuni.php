@@ -23,6 +23,7 @@ class WC_Shipping_Zones {
 }
 function WC() { return (object) ['cart' => $GLOBALS['cart']]; }
 function add_action(...$args) {}
+function did_action($name) { return 0; }
 function add_filter($name, $callback, ...$args) { $GLOBALS['hooks'][$name] = $callback; }
 function wc_get_price_decimals() { return 0; }
 function get_option($key, $default = false) { return $default; }

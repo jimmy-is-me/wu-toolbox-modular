@@ -1,5 +1,6 @@
 <?php
 defined('ABSPATH') || exit;
+require_once dirname(__DIR__, 2) . '/core/frontend-offers.php';
 
 const WUTM_NMD_USED = '_wutm_new_member_discount_order';
 const WUTM_NMD_LOG = '_wutm_new_member_discount_log';
@@ -105,20 +106,53 @@ add_action('woocommerce_order_status_changed',function($order_id,$old,$new):void
     }
 },10,3);
 
-add_filter('woocommerce_cart_totals_fee_html',function($html,$fee){return $fee->amount<0&&strpos($fee->name,'新會員優惠')===0?'<span style="color:#18794e">'.$html.'</span>':$html;},10,2);
-add_action('wp_enqueue_scripts',function():void{
-    if(!function_exists('is_cart')||(!is_cart()&&!is_checkout()))return;
-    wp_register_style('wutm-new-member-discount',false,[],WUTM_VERSION);
-    wp_enqueue_style('wutm-new-member-discount');
-    wp_add_inline_style('wutm-new-member-discount','.woocommerce tr.fee th,.wc-block-components-totals-fees__name{white-space:pre-line}');
+add_action('wp_enqueue_scripts', static function (): void {
+    if (!function_exists('is_cart') || !(is_cart() || is_checkout() || is_product())) return;
+    $options = wutm_nmd_options();
+    if ($options['enabled'] && $options['notice']) wutm_offer_styles();
 });
-function wutm_nmd_notice():void{
-    $o=wutm_nmd_options();if(!$o['enabled']||!$o['notice'])return;if(is_user_logged_in()&&!wutm_nmd_eligible(get_current_user_id()))return;
-    echo '<div class="wutm-nmd-notice" style="margin:15px 0;padding:12px 16px;border:1px solid #d6e7dc;border-radius:7px;background:#f4faf6;color:#185c37">🎉 <strong>新會員優惠：</strong>首次下單滿 '.wp_kses_post(wc_price($o['minimum'])).'，自動折抵 '.wp_kses_post(wc_price($o['discount'])).'。<strong>免運門檻以折扣後小計判定；例如商品 NT$2,000、優惠折 NT$100，小計為 NT$1,900，尚未達 NT$2,000 免運門檻。</strong>'.(!is_user_logged_in()?'登入會員後即可套用。':'').'</div>';
+
+function wutm_nmd_notice_text(bool $cart): string {
+    $options = wutm_nmd_options();
+    $logged_in = is_user_logged_in();
+    if (!$options['enabled'] || !$options['notice'] || ($logged_in && !wutm_nmd_eligible(get_current_user_id()))) return '';
+    if ($cart && $logged_in && WC()->cart) {
+        $applied_name = wutm_nmd_fee_name($options);
+        foreach (WC()->cart->get_fees() as $fee) {
+            if ($fee->name === $applied_name && $fee->amount < 0) {
+                return '本筆訂單已計入新會員優惠，折抵 ' . wutm_offer_plain(wc_price(abs($fee->amount))) . '。';
+            }
+        }
+    }
+    return sprintf('符合首次下單資格，且折價券後商品小計滿 %s，可折抵最多 %s。%s',
+        wutm_offer_plain(wc_price($options['minimum'])),
+        wutm_offer_plain(wc_price($options['discount'])),
+        $logged_in ? '結帳時依實際資格計算。' : '請先登入確認資格。'
+    );
+}
+
+function wutm_nmd_notice_html(bool $cart): string {
+    $message = wutm_nmd_notice_text($cart);
+    return $message === '' ? '<div class="wutm-nmd-notice" hidden></div>' :
+        '<section class="wutm-nmd-notice wutm-offer-surface"><h3>新會員優惠</h3><p class="wutm-offer-muted">' . esc_html($message) . '</p></section>';
+}
+
+function wutm_nmd_notice(): void {
+    echo wutm_nmd_notice_html(is_cart() || is_checkout());
 }
 add_action('woocommerce_single_product_summary','wutm_nmd_notice',25);
-add_action('woocommerce_before_cart','wutm_nmd_notice',8);
+add_action('woocommerce_before_cart_table','wutm_nmd_notice',8);
 add_action('woocommerce_before_checkout_form','wutm_nmd_notice',8);
+add_filter('woocommerce_update_order_review_fragments', static function (array $fragments): array {
+    $fragments['.wutm-nmd-notice'] = wutm_nmd_notice_html(true);
+    return $fragments;
+});
+add_filter('wutm_offer_panels', static function (array $panels): array {
+    if (WC()->cart && !WC()->cart->is_empty() && ($message = wutm_nmd_notice_text(true)) !== '') {
+        $panels[] = ['title' => '新會員優惠', 'text' => $message];
+    }
+    return $panels;
+}, 30);
 
 add_action('admin_init',function():void{register_setting('wutm_nmd_group','wutm_new_member_discount',['type'=>'array','sanitize_callback'=>'wutm_nmd_sanitize','default'=>wutm_nmd_defaults()]);});
 add_action('admin_menu',function():void{add_submenu_page('wu-toolbox-modular','新會員優惠','新會員優惠','manage_woocommerce','wu-new-member-discount','wutm_nmd_admin_page');});
