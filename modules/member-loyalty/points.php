@@ -148,6 +148,8 @@ final class WC_Member_Points_Rewards {
         add_action( 'wp_enqueue_scripts', array( $this, 'wcmp_enqueue_checkout_assets' ) );
         add_action( 'wp_enqueue_scripts', array( $this, 'wcmp_enqueue_myaccount_assets' ) );
         add_action( 'woocommerce_before_order_notes', array( $this, 'wcmp_render_points_box' ) );
+        add_filter( 'woocommerce_update_order_review_fragments', array( $this, 'wcmp_points_fragment' ) );
+        add_filter( 'wutm_offer_panels', array( $this, 'wcmp_block_points' ), 10, 2 );
         add_action( 'wp_ajax_wcmp_apply_points', array( $this, 'wcmp_ajax_apply_points' ) );
         add_action( 'wp_ajax_nopriv_wcmp_apply_points', array( $this, 'wcmp_ajax_apply_points' ) );
         // Run after tier and new-member fees so points use only the remaining
@@ -506,44 +508,14 @@ final class WC_Member_Points_Rewards {
         if ( ! function_exists( 'is_checkout' ) || ! is_checkout() ) return;
         if ( ! $this->wcmp_redeem_enabled() ) return;
 
-        $css = "
-        #wcmp-points-box.wcmp-box{
-            border:1px solid #e5e5e5;background:#fff;border-radius:10px;padding:18px 20px;margin-bottom:22px;
-            box-shadow:0 1px 2px rgba(0,0,0,.03);
-        }
-        #wcmp-points-box .wcmp-box-title{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-size:16px;}
-        #wcmp-points-box .wcmp-box-title:before{content:'\\2726';color:#c9a227;}
-        #wcmp-points-box .wcmp-balance-line{margin:0 0 4px;}
-        #wcmp-points-box .wcmp-balance-pill{display:inline-block;background:#f4ede1;color:#8a6d1d;font-weight:700;border-radius:20px;padding:2px 12px;margin-left:4px;}
-        #wcmp-points-box .wcmp-sub-title{margin:14px 0 6px;font-size:14px;color:#444;border-top:1px dashed #eee;padding-top:12px;}
-        #wcmp-points-box .wcmp-hint-line{margin:0 0 10px;font-size:13px;color:#666;}
-        #wcmp-points-box .wcmp-redeem-controls{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:stretch;margin:6px 0 10px;}
-        #wcmp-points-box .wcmp-input-group{display:flex;gap:8px;flex:1 1 220px;min-width:220px;}
-        #wcmp-points-box #wcmp-points-input{flex:1;min-width:80px;height:40px;border:1px solid #d0d0d0;border-radius:6px;padding:0 12px;font-size:14px;box-sizing:border-box;}
-        #wcmp-points-box .wcmp-quick-actions{display:flex;gap:8px;flex-wrap:wrap;}
-        #wcmp-points-box .wcmp-redeem-controls .button{height:40px;line-height:38px;padding:0 16px;border-radius:6px;font-size:13px;box-sizing:border-box;white-space:nowrap;}
-        #wcmp-points-box #wcmp-apply-btn{background:#2271b1;border-color:#2271b1;color:#fff;}
-        #wcmp-points-box #wcmp-apply-btn:hover{background:#195d8f;border-color:#195d8f;color:#fff;}
-        #wcmp-points-box #wcmp-use-all-btn,#wcmp-points-box #wcmp-clear-btn{background:#f5f5f5;border-color:#d7d7d7;color:#333;}
-        #wcmp-points-box .wcmp-message{min-height:20px;font-size:13px;margin:4px 0 0;transition:color .15s;}
-        #wcmp-points-box .wcmp-message.wcmp-msg-success{color:#1e7e34;font-weight:600;}
-        #wcmp-points-box .wcmp-message.wcmp-msg-error{color:#c0392b;font-weight:600;}
-        #wcmp-points-box .wcmp-message.wcmp-msg-neutral{color:#666;}
-        @media (max-width:480px){
-            #wcmp-points-box .wcmp-input-group{flex:1 1 100%;}
-            #wcmp-points-box .wcmp-quick-actions{flex:1 1 100%;}
-            #wcmp-points-box .wcmp-quick-actions .button{flex:1;}
-        }
-        ";
-        wp_register_style( 'wcmp-checkout-style', false, array(), self::VERSION );
-        wp_enqueue_style( 'wcmp-checkout-style' );
-        wp_add_inline_style( 'wcmp-checkout-style', $css );
+        if (function_exists('wutm_offer_styles')) wutm_offer_styles();
 
         wp_register_script( 'wcmp-checkout', '', array( 'jquery' ), self::VERSION, true );
         wp_enqueue_script( 'wcmp-checkout' );
 
         $inline = "
         jQuery(function($){
+            var applying = false;
             function setMessage(text, type){
                 var \$m = $('#wcmp-points-message');
                 \$m.text(text);
@@ -551,6 +523,9 @@ final class WC_Member_Points_Rewards {
                 \$m.addClass('wcmp-msg-' + type);
             }
             function wcmpApply(points){
+                if (applying) return;
+                applying = true;
+                $('#wcmp-points-box').attr('aria-busy', 'true').find('button').attr('aria-disabled', 'true');
                 $.ajax({
                     url: wcmp_params.ajax_url,
                     type: 'POST',
@@ -562,6 +537,13 @@ final class WC_Member_Points_Rewards {
                         } else {
                             setMessage(res.data.message, 'error');
                         }
+                    },
+                    error: function(){
+                        setMessage('暫時無法確認折抵結果，請稍後再試。', 'error');
+                    },
+                    complete: function(){
+                        applying = false;
+                        $('#wcmp-points-box').removeAttr('aria-busy').find('button').removeAttr('aria-disabled');
                     }
                 });
             }
@@ -599,13 +581,40 @@ final class WC_Member_Points_Rewards {
         $balance  = $this->wcmp_get_balance( $user_id );
         $label    = esc_html( $settings['front_label'] );
 
-        echo '<div id="wcmp-points-box" class="wcmp-box">';
-        echo '<h3 class="wcmp-box-title">我的' . $label . '</h3>';
+        echo '<section id="wcmp-points-box" class="wutm-offer-surface"><div id="wcmp-points-content">';
+        $this->wcmp_render_points_content($settings, $user_id, $balance, $label);
+        echo '</div><p id="wcmp-points-message" class="wcmp-message wutm-offer-result" role="status"></p></section>';
+    }
+
+    public function wcmp_points_fragment(array $fragments): array {
+        if (!$this->wcmp_points_enabled() || !is_user_logged_in()) return $fragments;
+        $settings = $this->wcmp_get_settings();
+        $user_id = get_current_user_id();
+        ob_start();
+        echo '<div id="wcmp-points-content">';
+        $this->wcmp_render_points_content($settings, $user_id, $this->wcmp_get_balance($user_id), esc_html($settings['front_label']));
+        echo '</div>';
+        $fragments['#wcmp-points-content'] = ob_get_clean();
+        return $fragments;
+    }
+
+    public function wcmp_block_points(array $panels, string $view): array {
+        if ($view !== 'checkout' || !is_user_logged_in() || !$this->wcmp_points_enabled() || !WC()->cart || WC()->cart->is_empty()) return $panels;
+        $settings = $this->wcmp_get_settings();
+        $balance = $this->wcmp_get_balance(get_current_user_id());
+        $note = $this->wcmp_redeem_enabled()
+            ? '。點數折抵需使用傳統結帳，這個區塊結帳可查看餘額。'
+            : '。商店目前未開放結帳折抵。';
+        $panels[] = ['title' => $settings['front_label'], 'text' => '目前可用 ' . number_format_i18n($balance) . ' 點' . $note];
+        return $panels;
+    }
+
+    private function wcmp_render_points_content(array $settings, int $user_id, int $balance, string $label): void {
+        echo '<h3 class="wcmp-box-title">' . $label . '折抵</h3>';
         echo '<p class="wcmp-balance-line">目前可用' . $label . '：<span class="wcmp-balance-pill">' . intval( $balance ) . '</span></p>';
 
         if ( ! $this->wcmp_redeem_enabled() ) {
             echo '<p class="wcmp-hint-line">此網站目前僅開放累積' . $label . '，尚未開放結帳折抵。</p>';
-            echo '</div>';
             return;
         }
 
@@ -613,26 +622,24 @@ final class WC_Member_Points_Rewards {
         $max_usable = $this->wcmp_calc_max_usable_points( $user_id, $eligible );
         $current_points = $this->wcmp_get_session_points();
 
-        echo '<h4 class="wcmp-sub-title">' . $label . '折抵</h4>';
-        echo '<p class="wcmp-hint-line">本次訂單最多可使用 <strong>' . intval( $max_usable ) . '</strong> 點</p>';
+        $maximum_discount = $this->wcmp_calc_discount_amount($max_usable);
+        echo '<p class="wutm-offer-muted">本筆訂單最多可使用 <strong>' . intval($maximum_discount > 0 ? $max_usable : 0) . '</strong> 點，折抵 <strong>' . wp_kses_post(wc_price($maximum_discount)) . '</strong>。</p>';
 
-        if ( $max_usable > 0 ) {
+        if ( $maximum_discount > 0 ) {
             echo '<div class="wcmp-redeem-controls">
                 <div class="wcmp-input-group">
-                    <input type="number" id="wcmp-points-input" min="0" max="' . intval( $max_usable ) . '" value="' . intval( $current_points ) . '" />
-                    <button type="button" id="wcmp-apply-btn" class="button">套用</button>
+                    <input type="number" id="wcmp-points-input" aria-label="欲折抵點數" min="0" max="' . intval( $max_usable ) . '" value="' . intval( $current_points ) . '" />
+                    <button type="button" id="wcmp-apply-btn" class="wutm-offer-button">套用</button>
                 </div>
                 <div class="wcmp-quick-actions">
-                    <button type="button" id="wcmp-use-all-btn" class="button">全部使用</button>
-                    <button type="button" id="wcmp-clear-btn" class="button">清除</button>
+                    <button type="button" id="wcmp-use-all-btn" class="wutm-offer-button">全部使用</button>
+                    <button type="button" id="wcmp-clear-btn" class="wutm-offer-button">清除</button>
                 </div>
             </div>';
         } else {
             echo '<p class="wcmp-hint-line">此筆訂單目前無法使用' . $label . '折抵（可能餘額不足、未達最低折抵金額或已達上限）。</p>';
         }
 
-        echo '<p id="wcmp-points-message" class="wcmp-message wcmp-msg-neutral"></p>';
-        echo '</div>';
     }
 
     public function wcmp_ajax_apply_points() {
@@ -648,6 +655,7 @@ final class WC_Member_Points_Rewards {
         $settings = $this->wcmp_get_settings();
         $user_id  = get_current_user_id();
         $points   = isset( $_POST['points'] ) ? intval( $_POST['points'] ) : 0;
+        $requested = $points;
 
         $this->wcmp_set_session_points( 0 );
         $eligible = $this->wcmp_get_eligible_amount_from_cart();
@@ -667,7 +675,7 @@ final class WC_Member_Points_Rewards {
         wp_send_json_success( array(
             'message' => $points > 0
                 ? '已套用 ' . $points . ' 點，折抵 ' . $this->wcmp_format_amount( $discount ) . ' 元。'
-                : '已清除' . $settings['front_label'] . '折抵。',
+                : ($requested > 0 ? '本筆訂單目前無法使用點數折抵。' : '已清除' . $settings['front_label'] . '折抵。'),
         ) );
     }
 
@@ -950,35 +958,7 @@ final class WC_Member_Points_Rewards {
     public function wcmp_enqueue_myaccount_assets() {
         if ( ! function_exists( 'is_account_page' ) || ! is_account_page() ) return;
 
-        $css = "
-        .wcmp-points-wrap{max-width:760px;}
-        .wcmp-hero{background:linear-gradient(135deg,#2271b1,#1a5a8a);color:#fff;border-radius:12px;padding:24px 28px;margin-bottom:20px;}
-        .wcmp-hero .wcmp-hero-label{font-size:14px;opacity:.85;margin:0 0 6px;}
-        .wcmp-hero .wcmp-hero-balance{font-size:40px;font-weight:700;margin:0;line-height:1.2;}
-        .wcmp-hero .wcmp-hero-balance span{font-size:16px;font-weight:400;margin-left:6px;opacity:.85;}
-        .wcmp-expiring-card{background:#fff8e5;border:1px solid #ffe08a;border-radius:10px;padding:14px 18px;margin-bottom:20px;font-size:13px;color:#5a4400;}
-        .wcmp-expiring-card strong{color:#8a6400;}
-        .wcmp-rules-card{background:#f6f7f7;border:1px solid #e2e4e7;border-radius:10px;padding:18px 20px;margin-bottom:20px;}
-        .wcmp-rules-card h4{margin-top:0;}
-        .wcmp-rules-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;list-style:none;margin:0;padding:0;}
-        .wcmp-rules-grid li{background:#fff;border:1px solid #e2e4e7;border-radius:8px;padding:10px 12px;font-size:13px;color:#3c434a;}
-        .wcmp-rules-grid li strong{display:block;font-size:15px;color:#1d2327;margin-top:2px;}
-        .wcmp-records-card h4{margin-bottom:10px;}
-        table.wcmp-records-table{width:100%;border-collapse:collapse;background:#fff;}
-        table.wcmp-records-table th{background:#f0f0f1;text-align:left;padding:10px;font-size:13px;}
-        table.wcmp-records-table td{padding:10px;border-bottom:1px solid #eee;font-size:13px;}
-        table.wcmp-records-table tr:nth-child(even) td{background:#fafafa;}
-        .wcmp-amount-pos{color:#1e7e34;font-weight:600;}
-        .wcmp-amount-neg{color:#c0392b;font-weight:600;}
-        .wcmp-box{border:1px solid #ddd;padding:16px 18px;margin-bottom:20px;border-radius:10px;background:#fff;}
-        .wcmp-box-title{margin:0 0 8px;}
-        .wcmp-sub-title{margin:14px 0 4px;}
-        .wcmp-balance-pill{display:inline-block;background:#eef4fb;color:#2271b1;font-weight:700;border-radius:20px;padding:2px 12px;}
-        .wcmp-message{color:#c0392b;min-height:18px;}
-        ";
-        wp_register_style( 'wcmp-myaccount', false, array(), self::VERSION );
-        wp_enqueue_style( 'wcmp-myaccount' );
-        wp_add_inline_style( 'wcmp-myaccount', $css );
+        if (is_wc_endpoint_url('my-points') && function_exists('wutm_loyalty_center_assets')) wutm_loyalty_center_assets();
     }
 
     public function wcmp_my_points_endpoint_content() {
@@ -1009,6 +989,8 @@ final class WC_Member_Points_Rewards {
                 echo esc_html( intval( $row->pts ) . ' 點將於 ' . $row->expire_date . ' 到期，請盡快使用。' ) . '<br>';
             }
             echo '</div>';
+        } elseif ((int) $settings['expire_days'] > 0) {
+            echo '<p class="wutm-offer-empty">未來 30 天沒有即將到期的點數。</p>';
         }
 
         echo '<div class="wcmp-rules-card">';
@@ -1022,14 +1004,14 @@ final class WC_Member_Points_Rewards {
             echo '<li>單筆最高折抵<strong>訂單可折抵金額的 ' . esc_html( $settings['max_redeem_percent'] ) . '%</strong></li>';
             echo '<li>最低折抵訂單金額<strong>' . esc_html( $settings['min_order_amount'] ) . ' 元</strong></li>';
         }
-        echo '<li>點數效期<strong>' . ( intval( $settings['expire_days'] ) > 0 ? intval( $settings['expire_days'] ) . ' 天' : '永久有效' ) . '</strong></li>';
+        if ((int) $settings['expire_days'] > 0) echo '<li>一般點數效期<strong>' . intval($settings['expire_days']) . ' 天</strong></li>';
         echo '</ul>';
         echo '</div>';
 
         echo '<div class="wcmp-records-card">';
         echo '<h4>最近點數紀錄</h4>';
         if ( empty( $records ) ) {
-            echo '<p>目前尚無點數紀錄。</p>';
+            echo '<p class="wutm-offer-empty">目前尚無點數紀錄。</p>';
         } else {
             echo '<table class="wcmp-records-table"><thead><tr><th>日期</th><th>類型</th><th>異動點數</th><th>訂單</th><th>說明</th></tr></thead><tbody>';
             foreach ( $records as $r ) {
