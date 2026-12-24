@@ -126,7 +126,7 @@ add_filter('woocommerce_cart_shipping_method_full_label', static function ($labe
 add_filter('wutm_offer_panels', static function (array $panels): array {
     foreach (wutm_fs_selected_rates() as $rate) {
         $message = wutm_fs_rate_notice($rate);
-        if ($message !== '') $panels[] = ['title' => '運費提示', 'text' => $rate->get_label() . '：' . $message];
+        if ($message !== '') $panels[] = ['title' => '運費提示', 'text' => wutm_offer_plain($rate->get_label() . '：' . $message)];
     }
     return $panels;
 }, 40);
