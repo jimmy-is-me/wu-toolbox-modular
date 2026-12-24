@@ -1,5 +1,6 @@
 <?php
 defined('ABSPATH') || exit;
+require_once dirname(__DIR__, 2) . '/core/frontend-offers.php';
 
 function wutm_pfs_notice(bool $checkout): string {
     $s=wutm_pfs_settings();
@@ -56,6 +57,7 @@ foreach (['cart','checkout'] as $view) {
     });
 }
 add_action('wp_enqueue_scripts',static function(){
+    if ((is_cart() && wutm_pfs_settings()['cart']) || (is_checkout() && wutm_pfs_settings()['checkout'])) wutm_offer_styles();
     if (is_product() && wutm_pfs_settings()['single']) {
         wp_enqueue_script('wutm-pfs-product',plugins_url('variation.js',__FILE__),['jquery'],WUTM_VERSION,true);
     }

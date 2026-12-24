@@ -165,6 +165,9 @@
    $('#wme-resume').textContent=state.phase==='ready'?'確認選取範圍並開始':'繼續處理';
    $('#wme-hold').disabled=!live||state.paused||state.phase==='ready';
    $('#wme-pause').disabled=!live;
+   $('#wme-clear-job').hidden=state.phase!=='done';
+   $('#wme-hold').hidden=state.phase==='done';
+   $('#wme-pause').hidden=state.phase==='done';
   }
  }
  async function jobRequest(kind,command,extra={}){
@@ -175,6 +178,9 @@
   return reply.data;
  }
  function paintBatch(state, append=false){
+  const summary=$('#wme-job-summary');
+  const list=$('#wme-job-results');
+  if(!state.phase){list.replaceChildren();summary.hidden=true;return;}
   const counts=Object.fromEntries((state.counts||[]).map(item=>[item.status,Number(item.qty)]));
   const total=Object.values(counts).reduce((a,b)=>a+b,0);
   const failed=(counts.failed||0)+(counts.uncertain||0);
@@ -184,8 +190,12 @@
    ' · '+(state.all?'全部符合條件':'手動勾選')+' · 總數 '+total+' · 成功 '+(counts.success||0)+' · 略過 '+(counts.skipped||0)+
    ' · 失敗 '+failed+(state.phase==='cancelled'?' · 取消 '+(outstanding+(counts.cancelled||0)):' · 剩餘 '+outstanding)+(state.notice?' · '+state.notice:'');
   $('#wme-progress').value=total?Math.round(100*(total-outstanding-(counts.cancelled||0))/total):0;
+  $('#wme-job-help').textContent=state.phase==='done'?
+   (failed?'可先確認下方原因並重試失敗項目。清除完成紀錄後，可再選取圖片開始新工作。':'可直接選取圖片開始新工作，也可先清除本次紀錄。'):
+   '面板開啟時會逐張處理。離開後保留進度，重新開啟可繼續。取消只會停止剩餘項目。';
   if(state.errors){
-   const list=$('#wme-job-results');
+   summary.hidden=!state.unchangedStamp;
+   summary.textContent=state.unchangedStamp?'已有相同浮水印：'+state.unchangedStamp+' 張，已略過重複壓縮。':'';
    if(!append)list.replaceChildren();
    list.querySelector('[data-error-next]')?.remove();
    state.errors.slice(0,20).forEach(item=>{
@@ -202,7 +212,9 @@
    if(state.errors.length>20){
     const next=el('button','更多結果','wme-button');
     next.type='button';next.dataset.errorNext='1';
-    next.onclick=()=>jobRequest('batch','results',{after:state.errors[19].serial}).then(data=>paintBatch(data,true)).catch(e=>message(e.message,true));
+    next.onclick=()=>jobRequest('batch','results',{after:state.errors[19].serial}).then(data=>{
+     if(data.token===state.token&&data.token===work.batch.state?.token)paintBatch(data,true);
+    }).catch(e=>message(e.message,true));
     list.append(next);
    }
   }
@@ -226,6 +238,7 @@
    view.state=data;
    if(kind==='batch')paintBatch(data);else paintScan(data);
    finishControls(kind,data);
+   if(command==='clear')message('已清除本次批次工作的進度與訊息。圖片與浮水印均已保留。');
    if(kind==='scan'&&data.phase==='done'&&command!=='step')await scanResults();
    if(drive&&!view.running&&!view.hold&&!data.paused&&['collect','run','hash'].includes(data.phase))runJob(kind);
   }catch(e){message(e.message+'。進度已保存，可重新開啟面板確認。',true);}
@@ -409,6 +422,15 @@
  $('#wme-quality').addEventListener('input',e=>$('#wme-quality-output').textContent=e.target.value+'%');
  $('#wme-resume').addEventListener('click',()=>jobCommand('batch','resume',{},true));
  $('#wme-pause').addEventListener('click',()=>{if(confirm('取消剩餘項目？已完成的圖片會保留。'))jobCommand('batch','cancel');});
+ $('#wme-clear-job').addEventListener('click',async event=>{
+  if(!confirm('清除本次批次工作的進度與結果訊息？已處理的圖片會保留。'))return;
+  const button=event.currentTarget;
+  button.disabled=true;
+  try{await jobCommand('batch','clear');}finally{
+   button.disabled=false;
+   if(button.hidden)$('#wme-message')?.focus();
+  }
+ });
  root.querySelector('[role=tablist]').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;const tabs=Array.from(root.querySelectorAll('[data-tab]')),i=tabs.indexOf(e.target);if(i<0)return;e.preventDefault();const b=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];b.focus();go(b.dataset.tab);});
  window.addEventListener('pagehide',()=>{scanStop=true;if(controller)controller.abort();});
  root.querySelector('form').addEventListener('submit',e=>{if(scanning){e.preventDefault();message('請先停止讀取，再儲存設定。',true);}});

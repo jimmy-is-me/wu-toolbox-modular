@@ -1,6 +1,7 @@
 <?php
 /** WooCommerce 折價券展示、套用與推廣工具。 */
 defined('ABSPATH') || exit;
+require_once dirname(__DIR__, 2) . '/core/frontend-offers.php';
 
 final class WUTM_Coupon_Optimizer {
     private const PAGE = 'wu-coupon-optimizer';
@@ -24,6 +25,11 @@ final class WUTM_Coupon_Optimizer {
         add_action('admin_init', array($this, 'settings'));
         add_action('woocommerce_before_cart_table', array($this, 'render_offer'), 5);
         add_action('woocommerce_before_checkout_form', array($this, 'render_offer'), 8);
+        add_filter('woocommerce_update_order_review_fragments', function (array $fragments): array {
+            if (!empty($this->options['show_checkout'])) $fragments['.wutm-coupon-box'] = $this->offer_html(true);
+            return $fragments;
+        });
+        add_filter('wutm_offer_panels', array($this, 'block_offers'), 10, 2);
         add_action('wp_loaded', array($this, 'apply_from_url'), 30);
         add_action('woocommerce_coupon_options', array($this, 'coupon_share_tools'), 10, 2);
         add_action('woocommerce_coupon_options_usage_restriction', array($this, 'allowed_email_selector'), 20, 2);
@@ -87,28 +93,20 @@ final class WUTM_Coupon_Optimizer {
         if ($rendered || (is_cart() && empty($this->options['show_cart'])) || (is_checkout() && empty($this->options['show_checkout']))) return;
         if (!is_cart() && !is_checkout()) return;
         $rendered = true;
+        echo $this->offer_html(is_checkout());
+    }
+
+    private function offer_html(bool $checkout): string {
         if (!is_user_logged_in()) {
-            if (empty($this->options['show_guest_notice'])) return;
-            echo '<div class="wutm-coupon-guest"><span>' . esc_html($this->options['guest_notice']) . '</span><a class="wutm-coupon-login" href="' . esc_url(wc_get_page_permalink('myaccount')) . '">前往登入／註冊</a></div>';
-            return;
+            if (empty($this->options['show_guest_notice'])) return '';
+            return '<div class="wutm-coupon-guest"><span>' . esc_html($this->options['guest_notice']) . '</span><a class="wutm-offer-button wutm-coupon-login" href="' . esc_url(wc_get_page_permalink('myaccount')) . '">前往登入／註冊</a></div>';
         }
         $coupons = $this->available_coupons(true);
-        if (!$coupons) return;
-        $applied = WC()->cart ? array_map('wc_format_coupon_code', WC()->cart->get_applied_coupons()) : array();
-        $destination = is_checkout() ? wc_get_checkout_url() : wc_get_cart_url();
-        echo '<section class="wutm-coupon-box"><h3>點擊即可套用折價券</h3><div class="wutm-coupon-grid">';
-        foreach ($coupons as $coupon) {
-            $code = $coupon->get_code();
-            $is_applied = in_array(wc_format_coupon_code($code), $applied, true);
-            echo '<article class="wutm-coupon-card' . ($is_applied ? ' is-applied' : '') . '"><div><strong>' . esc_html($code) . '</strong><span>' . wp_kses_post($this->discount_text($coupon)) . '</span>';
-            if ((float) $coupon->get_minimum_amount() > 0) echo '<small>滿 ' . wp_kses_post(wc_price($coupon->get_minimum_amount())) . ' 可用</small>';
-            if ($coupon->get_description()) echo '<small>' . esc_html($coupon->get_description()) . '</small>';
-            echo '</div>';
-            if ($is_applied) echo '<span class="wutm-coupon-applied">已套用</span>';
-            else echo '<a class="wutm-coupon-apply" href="' . esc_url($this->share_url($coupon, $destination)) . '">點擊套用</a>';
-            echo '</article>';
-        }
-        echo '</div></section>';
+        if (!$coupons) return '<div class="wutm-coupon-box" hidden></div>';
+        $destination = $checkout ? wc_get_checkout_url() : wc_get_cart_url();
+        $html = '<section class="wutm-offer-surface wutm-coupon-box"><h3>可用折價券</h3><p class="wutm-offer-muted">依目前購物車篩選，套用結果以結帳驗證為準。</p><div class="wutm-coupon-grid">';
+        foreach ($coupons as $coupon) $html .= $this->coupon_card($coupon, 'available', $destination);
+        return $html . '</div></section>';
     }
 
     public function apply_from_url(): void {
@@ -126,30 +124,45 @@ final class WUTM_Coupon_Optimizer {
     }
 
     private function available_coupons(bool $validate_cart = false): array {
+        return $this->coupon_groups($validate_cart)['available'];
+    }
+
+    private function coupon_groups(bool $validate_cart, bool $include_unavailable = false): array {
         $limit = (int) $this->options['max_coupons'];
         $scan_limit = min(200, max(50, $limit * 5));
         $ids = get_posts(array('post_type'=>'shop_coupon','post_status'=>'publish','posts_per_page'=>$scan_limit,'orderby'=>'date','order'=>'DESC','fields'=>'ids','no_found_rows'=>true));
-        $valid = array();
+        $groups = ['available' => [], 'pending' => [], 'ended' => []];
         $discounts = $validate_cart && WC()->cart ? new WC_Discounts(WC()->cart) : null;
         foreach ($ids as $id) {
             try {
                 $coupon = new WC_Coupon($id);
-                if (!$coupon->get_id() || ($coupon->get_date_expires() && $coupon->get_date_expires()->getTimestamp() < time())) continue;
+                if (!$coupon->get_id()) continue;
                 if (get_post_meta($id, '_wutm_coupon_visibility', true) === 'hidden') continue;
-                if ($coupon->get_usage_limit() > 0 && $coupon->get_usage_count() >= $coupon->get_usage_limit()) continue;
                 if (!$this->email_allowed($coupon)) continue;
-                if ($this->used_up_by_current_user($coupon)) continue;
-                if ($discounts) {
-                    $result = $discounts->is_coupon_valid($coupon);
-                    if (is_wp_error($result) || $result !== true) continue;
+                $expiry = $coupon->get_date_expires();
+                $per_member = $coupon->get_usage_limit_per_user();
+                $ended = ($expiry && $expiry->getTimestamp() < time())
+                    || ($coupon->get_usage_limit() > 0 && $coupon->get_usage_count() >= $coupon->get_usage_limit());
+                $used = ($per_member > 0 || ($ended && $include_unavailable && !$coupon->get_email_restrictions())) ? $this->current_user_uses($coupon) : 0;
+                $ended = $ended || ($per_member > 0 && $used >= $per_member);
+                $state = 'available';
+                if ($ended) {
+                    // History is relevant only to members who used the coupon or are explicitly eligible.
+                    if (!$include_unavailable || (!$used && !$coupon->get_email_restrictions())) continue;
+                    $state = 'ended';
+                } elseif ($discounts && $discounts->is_coupon_valid($coupon) !== true) {
+                    $state = 'pending';
+                } elseif ($include_unavailable && !$discounts) {
+                    $state = 'pending';
                 }
-                $valid[] = $coupon;
-                if (count($valid) >= $limit) break;
+                if (!$include_unavailable && $state !== 'available') continue;
+                if (count($groups[$state]) < $limit) $groups[$state][] = $coupon;
+                if (!$include_unavailable && count($groups['available']) >= $limit) break;
             } catch (Throwable $error) {
                 continue;
             }
         }
-        return $valid;
+        return $groups;
     }
 
     private function email_allowed(WC_Coupon $coupon): bool {
@@ -166,10 +179,9 @@ final class WUTM_Coupon_Optimizer {
         return false;
     }
 
-    private function used_up_by_current_user(WC_Coupon $coupon): bool {
-        $limit = absint($coupon->get_usage_limit_per_user());
+    private function current_user_uses(WC_Coupon $coupon): int {
         $user = wp_get_current_user();
-        if (!$limit || !$user->exists()) return false;
+        if (!$user->exists()) return 0;
         $user_id = (string) $user->ID;
         $email = strtolower((string) $user->user_email);
         $used = 0;
@@ -177,7 +189,7 @@ final class WUTM_Coupon_Optimizer {
             $identifier = strtolower((string) $identifier);
             if ($identifier === $user_id || $identifier === $email) $used++;
         }
-        return $used >= $limit;
+        return $used;
     }
 
     private function discount_text(WC_Coupon $coupon): string {
@@ -428,25 +440,87 @@ final class WUTM_Coupon_Optimizer {
         return $new;
     }
 
-    public function account_page(): void {
-        if (empty($this->options['show_account'])) return;
-        $coupons = $this->available_coupons(false);
-        echo '<h2>我的可用折價券</h2>';
-        if (!$coupons) { echo '<p>目前沒有可用的折價券。</p>'; return; }
-        echo '<div class="wutm-coupon-grid wutm-account-coupons">';
-        foreach ($coupons as $coupon) {
-            $expiry = $coupon->get_date_expires() ? $coupon->get_date_expires()->date_i18n('Y-m-d') : '永久有效';
-            echo '<article class="wutm-coupon-card"><div><strong>' . esc_html($coupon->get_code()) . '</strong><span>' . wp_kses_post($this->discount_text($coupon)) . '</span><small>最低消費：' . ((float)$coupon->get_minimum_amount()>0 ? wp_kses_post(wc_price($coupon->get_minimum_amount())) : '無門檻') . '</small><small>有效期限：' . esc_html($expiry) . '</small></div><a class="wutm-coupon-apply" href="' . esc_url($this->share_url($coupon)) . '">立即使用</a></article>';
+    private function coupon_conditions(WC_Coupon $coupon): array {
+        $minimum = (float) $coupon->get_minimum_amount();
+        $expiry = $coupon->get_date_expires();
+        $conditions = [
+            $minimum > 0 ? '最低消費：' . wutm_offer_plain(wc_price($minimum)) : '無最低消費門檻',
+            $expiry ? '有效期限：' . $expiry->date_i18n('Y-m-d') : '無使用期限',
+        ];
+        if ((float) $coupon->get_maximum_amount() > 0) {
+            $conditions[] = '最高消費：' . wutm_offer_plain(wc_price($coupon->get_maximum_amount()));
         }
-        echo '</div>';
+        if ($coupon->get_product_ids() || $coupon->get_product_categories()) $conditions[] = '限指定商品或分類';
+        if ($coupon->get_excluded_product_ids() || $coupon->get_excluded_product_categories()) $conditions[] = '部分商品或分類不適用';
+        if ($coupon->get_exclude_sale_items()) $conditions[] = '特價商品不適用';
+        if ($coupon->get_individual_use()) $conditions[] = '不可與其他折價券併用';
+        $per_member = (int) $coupon->get_usage_limit_per_user();
+        if ($per_member > 0) $conditions[] = sprintf('每位會員還可使用 %d 次', max(0, $per_member - $this->current_user_uses($coupon)));
+        if ($coupon->get_usage_limit() > 0) $conditions[] = sprintf('活動還可使用 %d 次', max(0, $coupon->get_usage_limit() - $coupon->get_usage_count()));
+        return $conditions;
+    }
+
+    private function coupon_card(WC_Coupon $coupon, string $state, string $destination): string {
+        $code = $coupon->get_code();
+        $applied = WC()->cart && WC()->cart->has_discount($code);
+        $labels = ['available' => '現在可用', 'pending' => '待符合條件', 'ended' => '已使用或已過期'];
+        $html = '<article class="wutm-coupon-card' . ($applied ? ' is-applied' : '') . '"><span class="wutm-offer-pill' . ($state === 'available' ? '' : ' is-muted') . '">' . esc_html($applied ? '已套用' : $labels[$state]) . '</span>';
+        $html .= '<strong>' . esc_html($code) . '</strong><p>' . wp_kses_post($this->discount_text($coupon)) . '</p><ul class="wutm-offer-conditions">';
+        foreach ($this->coupon_conditions($coupon) as $line) $html .= '<li>' . esc_html($line) . '</li>';
+        $html .= '</ul>';
+        if ($coupon->get_description()) $html .= '<p class="wutm-offer-muted">' . esc_html($coupon->get_description()) . '</p>';
+        if (!$applied && $state === 'available') {
+            $html .= '<a class="wutm-offer-button wutm-coupon-apply" aria-label="' . esc_attr('套用折價券 ' . $code) . '" href="' . esc_url($this->share_url($coupon, $destination)) . '">套用折價券</a>';
+        }
+        return $html . '</article>';
+    }
+
+    public function block_offers(array $panels, string $view): array {
+        if (empty($this->options[$view === 'checkout' ? 'show_checkout' : 'show_cart'])) return $panels;
+        if (!WC()->cart || WC()->cart->is_empty()) return $panels;
+        if (!is_user_logged_in()) {
+            if (!empty($this->options['show_guest_notice'])) $panels[] = ['title' => '折價券', 'text' => $this->options['guest_notice'], 'url' => wc_get_page_permalink('myaccount'), 'action' => '前往登入／註冊'];
+            return $panels;
+        }
+        $cards = [];
+        foreach ($this->available_coupons(true) as $coupon) {
+            $cards[] = [
+                'code' => $coupon->get_code(),
+                'applied' => WC()->cart->has_discount($coupon->get_code()),
+                'benefit' => wutm_offer_plain($this->discount_text($coupon)),
+                'details' => implode(' · ', $this->coupon_conditions($coupon)),
+            ];
+        }
+        if ($cards) $panels[] = ['title' => '可用折價券', 'text' => '依目前購物車篩選，套用結果以結帳驗證為準。', 'coupons' => $cards];
+        return $panels;
+    }
+
+    public function account_page(): void {
+        if (empty($this->options['show_account']) || !is_user_logged_in()) return;
+        $cart_has_items = WC()->cart && !WC()->cart->is_empty();
+        $groups = $this->coupon_groups($cart_has_items, true);
+        $labels = ['available' => '現在可用', 'pending' => '尚未符合條件', 'ended' => '已使用或已過期'];
+        echo '<section class="wutm-offer-surface wutm-account-coupons"><h2>我的折價券</h2>';
+        if (!array_filter($groups)) {
+            echo '<p class="wutm-offer-empty">目前沒有可查看的折價券。</p></section>';
+            return;
+        }
+        echo '<p class="wutm-offer-muted">' . ($cart_has_items ? '優惠依目前購物車與商品條件判定。' : '購物車尚無商品，選購後即可確認適用的折價券。') . '</p>';
+        foreach ($groups as $state => $coupons) {
+            if (!$coupons) continue;
+            echo '<section class="wutm-coupon-group"><h3>' . esc_html($state === 'pending' && !$cart_has_items ? '等待購物車確認' : $labels[$state]) . '</h3><div class="wutm-coupon-grid">';
+            foreach ($coupons as $coupon) echo $this->coupon_card($coupon, $state, wc_get_cart_url());
+            echo '</div></section>';
+        }
+        echo '</section>';
     }
 
     public function styles(): void {
-        if (!(is_cart() || is_checkout() || is_account_page())) return;
-        wp_register_style('wutm-coupon-optimizer', false, array(), WUTM_VERSION);
-        wp_enqueue_style('wutm-coupon-optimizer');
-        wp_add_inline_style('wutm-coupon-optimizer', '.wutm-coupon-guest{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:0 0 22px;padding:14px 18px;border:1px solid #fde68a;border-radius:8px;background:#fffbeb;color:#854d0e}.wutm-coupon-login,.wutm-coupon-apply{display:inline-block;padding:7px 13px;border-radius:5px;background:#8b1d1d;color:#fff!important;text-decoration:none!important;font-size:13px;font-weight:700;white-space:nowrap}.wutm-coupon-box{margin:0 0 26px;padding:18px 20px;border:1px dashed #cbd5e1;border-radius:9px;background:#f8fafc}.wutm-coupon-box h3{margin:0 0 14px;font-size:15px}.wutm-coupon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:13px}.wutm-coupon-card{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 15px;border:1px solid #e2e8f0;border-radius:7px;background:#fff;transition:.2s}.wutm-coupon-card:hover{border-color:#8b1d1d;box-shadow:0 2px 7px rgba(15,23,42,.06)}.wutm-coupon-card.is-applied{border-color:#86efac;background:#f0fdf4}.wutm-coupon-card>div{display:flex;flex-direction:column}.wutm-coupon-card strong{color:#8b1d1d;font-size:16px;letter-spacing:.3px}.wutm-coupon-card span{color:#15803d;font-size:13px;font-weight:700}.wutm-coupon-card small{margin-top:2px;color:#64748b;font-size:11.5px}.wutm-coupon-applied{padding:7px 12px;border-radius:5px;background:#16a34a;color:#fff!important;font-size:12px!important}.wutm-account-coupons{margin-top:18px}@media(max-width:600px){.wutm-coupon-guest{align-items:flex-start;flex-direction:column}.wutm-coupon-grid{grid-template-columns:1fr}}');
-        wp_add_inline_style('wutm-coupon-optimizer', '.wutm-coupon-box,.wutm-coupon-guest{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:20px}.wutm-coupon-grid{gap:12px}.wutm-coupon-card{min-width:0;border-radius:10px;padding:16px;box-shadow:0 1px 3px rgba(15,23,42,.04)}.wutm-coupon-card strong{overflow-wrap:anywhere}.wutm-coupon-apply,.wutm-coupon-login{border-radius:8px}.wutm-coupon-card:focus-within{outline:2px solid currentColor;outline-offset:2px}');
+        if ((is_cart() && !empty($this->options['show_cart']))
+            || (is_checkout() && !empty($this->options['show_checkout']))
+            || (is_account_page() && is_wc_endpoint_url(self::ENDPOINT) && !empty($this->options['show_account']))) {
+            wutm_offer_styles();
+        }
     }
 }
 

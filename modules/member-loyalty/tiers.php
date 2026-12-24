@@ -254,7 +254,13 @@ final class WC_Membership_Tiers {
         add_filter( 'woocommerce_cart_calculate_fees', array( $this, 'wmt_apply_tier_discount_fee' ), 20 );
         add_filter( 'woocommerce_package_rates', array( $this, 'wmt_force_free_shipping' ), 100, 2 );
         add_filter( 'woocommerce_get_price_html', array( $this, 'wmt_show_vip_price_html' ), 20, 2 );
-        add_action( 'woocommerce_before_cart', array( $this, 'wmt_cart_upgrade_notice' ) );
+        add_action( 'woocommerce_before_cart_table', array( $this, 'wmt_cart_upgrade_notice' ), 12 );
+        add_filter( 'wutm_offer_panels', function (array $panels, string $view): array {
+            if (!is_user_logged_in() || !WC()->cart || WC()->cart->is_empty()) return $panels;
+            $message = $this->wmt_build_upgrade_message(get_current_user_id());
+            if ($message) $panels[] = ['title' => '會員升級', 'text' => $message];
+            return $panels;
+        }, 20, 2);
         add_filter( 'woocommerce_add_to_cart_fragments', array( $this, 'wmt_cart_notice_fragment' ) );
         add_action( 'wp_enqueue_scripts', array( $this, 'wmt_frontend_assets' ) );
 
@@ -281,44 +287,8 @@ final class WC_Membership_Tiers {
     }
 
     public function wmt_frontend_assets() {
-        if ( ! ( is_cart() || is_product() || is_account_page() ) ) return;
-        wp_add_inline_style( 'woocommerce-general', $this->wmt_frontend_css() );
-    }
-
-    private function wmt_frontend_css() {
-        return '
-            .wmt-dashboard{max-width:640px;border:1px solid #eadfc4;border-radius:14px;padding:26px 28px;background:linear-gradient(160deg,#fffdf7,#fff);box-shadow:0 2px 10px rgba(0,0,0,.05)}
-            .wmt-dash-head{display:flex;align-items:center;gap:14px}
-            .wmt-dash-badge-img{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #d4af37}
-            .wmt-dash-title{font-size:20px;font-weight:800;color:#7a5b12;margin:0}
-            .wmt-dash-sub{color:#8a8a8a;font-size:13px;margin-top:2px}
-            .wmt-section-title{font-size:14px;font-weight:700;margin:20px 0 8px;color:#333;border-left:4px solid #d4af37;padding-left:8px}
-            .wmt-perks-list{list-style:none;padding:0;margin:0;display:grid;gap:8px}
-            .wmt-perks-list li{padding:8px 12px;background:#fbf7ec;border-radius:8px;font-size:14px;color:#555}
-            .wmt-progress-wrap{margin:8px 0 4px;background:#eee;border-radius:999px;overflow:hidden;height:16px;position:relative}
-            .wmt-progress-bar{height:100%;background:linear-gradient(90deg,#e9c869,#b8860b);transition:width .5s}
-            .wmt-progress-label{font-size:13px;color:#666;margin-bottom:4px}
-            .wmt-progress-target{font-weight:700;color:#b8860b}
-            .wmt-notice-box{margin-top:18px;padding:12px 14px;background:#eef6ff;border:1px solid #cfe4fb;border-radius:8px;font-size:13px;color:#3a5a78;line-height:1.6}
-            .wmt-max-box{margin-top:14px;padding:14px;background:#fff6e0;border-radius:8px;text-align:center;color:#7a5b12;font-weight:700}
-            .wmt-cart-notice{background:#fff8e1;border:1px solid #d4af37;padding:10px 14px;border-radius:6px;margin-bottom:14px;font-size:14px}
-            .wmt-vip-price{color:#b8860b;font-weight:700}
-            .wmt-locked-notice{padding:20px;background:#f5f5f5;border:1px dashed #999;text-align:center;border-radius:6px}
-            .wmt-member-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
-            .wmt-member-box{padding:16px;background:#fff;border:1px solid #eadfc4;border-radius:10px}
-            .wmt-member-box h3{margin:0 0 10px;font-size:15px;color:#7a5b12}
-            .wmt-birthday-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-            .wmt-birthday-form input[type=date]{min-height:38px;padding:4px 8px}
-            .wmt-primary-btn{border:0;border-radius:6px;background:#7a5b12;color:#fff;padding:9px 14px;cursor:pointer}
-            .wmt-coupon-list{list-style:none;margin:0;padding:0;display:grid;gap:9px}
-            .wmt-coupon-item{padding:10px 12px;background:#fbf7ec;border-radius:7px}
-            .wmt-coupon-code{display:inline-block;font-family:monospace;font-weight:700;letter-spacing:.4px;margin:3px 0;color:#7a5b12;word-break:break-all}
-            .wmt-coupon-meta{display:block;color:#777;font-size:12px}
-            .wmt-help-text{color:#777;font-size:12px;line-height:1.6;margin:8px 0 0}
-            .wmt-status-message{padding:10px 12px;margin:0 0 14px;border-radius:7px;background:#eef8ee;color:#256029}
-            .wmt-status-message.wmt-error{background:#fff0f0;color:#a02020}
-            @media(max-width:640px){.wmt-member-grid{grid-template-columns:1fr}}
-        ';
+        if (!(is_cart() || is_product() || is_account_page() || is_shop() || is_product_taxonomy())) return;
+        if (function_exists('wutm_offer_styles')) wutm_offer_styles();
     }
 
     /* =================================================================
@@ -1133,15 +1103,13 @@ final class WC_Membership_Tiers {
     public function wmt_cart_upgrade_notice() {
         if ( ! is_user_logged_in() ) return;
         $msg = $this->wmt_build_upgrade_message( get_current_user_id() );
-        if ( $msg ) {
-            echo '<div class="wmt-cart-notice">' . esc_html( $msg ) . '</div>';
-        }
+        echo '<div class="wmt-cart-notice-fragment">' . ($msg ? '<div class="wmt-cart-notice wutm-offer-surface">' . esc_html($msg) . '</div>' : '') . '</div>';
     }
 
     public function wmt_cart_notice_fragment( $fragments ) {
         if ( ! is_user_logged_in() ) return $fragments;
         $msg = $this->wmt_build_upgrade_message( get_current_user_id() );
-        $html = $msg ? '<div class="wmt-cart-notice">' . esc_html( $msg ) . '</div>' : '';
+        $html = $msg ? '<div class="wmt-cart-notice wutm-offer-surface">' . esc_html( $msg ) . '</div>' : '';
         $fragments['.wmt-cart-notice-fragment'] = '<div class="wmt-cart-notice-fragment">' . $html . '</div>';
         return $fragments;
     }
@@ -1170,9 +1138,9 @@ final class WC_Membership_Tiers {
 
         if ( $gap === PHP_INT_MAX ) return '';
         if ( $gap <= 0 ) {
-            return sprintf( '本次訂單將直接升級為【%s】會員！', $next_tier->name );
+            return sprintf( '依目前商品小計，這筆訂單可能達到「%s」的消費條件。完成訂單後由系統確認。', $next_tier->name );
         }
-        return sprintf( '再買 $%s 元即可升級【%s】會員！', number_format( ceil( $gap ) ), $next_tier->name );
+        return sprintf( '依目前商品小計，距離「%s」的金額條件約差 %s。', $next_tier->name, wutm_offer_plain(wc_price(ceil($gap))) );
     }
 
     /* =================================================================
@@ -1241,7 +1209,6 @@ final class WC_Membership_Tiers {
 
         ob_start();
         ?>
-        <style><?php echo $this->wmt_frontend_css(); ?></style>
         <div class="wmt-dashboard wutm-loyalty-center">
             <?php if (function_exists('wutm_loyalty_center_nav')) echo wutm_loyalty_center_nav(); ?>
             <?php
@@ -1274,7 +1241,7 @@ final class WC_Membership_Tiers {
                 <?php endforeach; ?>
             </ul>
 
-            <p class="wmt-section-title">升級進度</p>
+            <h3 class="wmt-section-title">升級條件</h3>
             <?php echo $this->wmt_render_progress_bar_html( $user_id ); ?>
 
             <?php if ( $pending_note ) : ?>
@@ -1291,7 +1258,7 @@ final class WC_Membership_Tiers {
                         <form class="wmt-birthday-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('生日儲存後無法自行更改，確定資料正確嗎？');">
                             <?php wp_nonce_field( 'wmt_save_birthday' ); ?>
                             <input type="hidden" name="action" value="wmt_save_birthday"/>
-                            <input type="date" name="birthday" max="<?php echo esc_attr( current_time( 'Y-m-d' ) ); ?>" required/>
+                            <input type="date" name="birthday" aria-label="生日" max="<?php echo esc_attr( current_time( 'Y-m-d' ) ); ?>" required/>
                             <button class="wmt-primary-btn" type="submit">儲存生日</button>
                         </form>
                         <p class="wmt-help-text">請確認後再送出；生日填寫後會鎖定，只有管理員能重設。</p>
@@ -1327,7 +1294,8 @@ final class WC_Membership_Tiers {
 
     public function wmt_shortcode_progress( $atts ) {
         if ( ! is_user_logged_in() ) return '';
-        return '<style>' . $this->wmt_frontend_css() . '</style>' . $this->wmt_render_progress_bar_html( get_current_user_id() );
+        if (function_exists('wutm_loyalty_center_assets')) wutm_loyalty_center_assets();
+        return '<div class="wutm-loyalty-center">' . $this->wmt_render_progress_bar_html(get_current_user_id()) . '</div>';
     }
 
     private function wmt_render_progress_bar_html( $user_id ) {
@@ -1344,38 +1312,38 @@ final class WC_Membership_Tiers {
             return '<div class="wmt-max-box">目前沒有更高的可升級等級，請繼續享用您的會員權益。</div>';
         }
 
-        if (floatval($next_tier->cum_amount)<=0 && intval($next_tier->cum_count)<=0) {
-            return '<div class="wmt-progress-label">升級 '.esc_html($next_tier->name).'：單筆消費達 '.esc_html(number_format($next_tier->single_amount)).' 元，完成訂單並通過鑑賞期後確認資格。</div>';
+        $targets = [];
+        $single = (float) $next_tier->single_amount;
+        if ($single > 0) $targets[] = ['label' => '單筆消費達 ' . wutm_offer_plain(wc_price($single)), 'progress' => null];
+        if ((float) $next_tier->cum_amount > 0) {
+            $days = (int) $next_tier->cum_amount_days;
+            $spent = $this->wmt_get_cumulative_amount($user_id, $days);
+            $target = (float) $next_tier->cum_amount;
+            $targets[] = [
+                'label' => sprintf('近 %d 天累積消費達 %s，目前 %s', $days, wutm_offer_plain(wc_price($target)), wutm_offer_plain(wc_price($spent))),
+                'progress' => (int) max(0, min(100, round($spent / $target * 100))),
+            ];
         }
-        $use_amount = floatval( $next_tier->cum_amount ) > 0;
-        ob_start();
-        if ( $use_amount ) {
-            $spent = $this->wmt_get_cumulative_amount( $user_id, intval( $next_tier->cum_amount_days ) );
-            $target = floatval( $next_tier->cum_amount );
-            $percent = $target > 0 ? min( 100, round( ( $spent / $target ) * 100 ) ) : 0;
-            $remain = max( 0, $target - $spent );
-            ?>
-            <div class="wmt-progress-label">距離升級<span class="wmt-progress-target"><?php echo esc_html( $next_tier->name ); ?></span>還差 <strong>$<?php echo esc_html( number_format( $remain ) ); ?></strong>（近 <?php echo esc_html( $next_tier->cum_amount_days ); ?> 天內）</div>
-            <div class="wmt-progress-wrap"><div class="wmt-progress-bar" style="width:<?php echo esc_attr( $percent ); ?>%;"></div></div>
-            <div class="wmt-progress-label"><?php echo esc_html( $percent ); ?>%（$<?php echo esc_html( number_format( $spent ) ); ?> / $<?php echo esc_html( number_format( $target ) ); ?>）</div>
-            <?php
-        } else {
-            $cnt = $this->wmt_get_cumulative_count( $user_id, intval( $next_tier->cum_count_days ) );
-            $target = intval( $next_tier->cum_count );
-            $percent = $target > 0 ? min( 100, round( ( $cnt / $target ) * 100 ) ) : 0;
-            $remain = max( 0, $target - $cnt );
-            ?>
-            <div class="wmt-progress-label">距離升級<span class="wmt-progress-target"><?php echo esc_html( $next_tier->name ); ?></span>還差 <strong><?php echo esc_html( $remain ); ?></strong> 次消費（近 <?php echo esc_html( $next_tier->cum_count_days ); ?> 天內）</div>
-            <div class="wmt-progress-wrap"><div class="wmt-progress-bar" style="width:<?php echo esc_attr( $percent ); ?>%;"></div></div>
-            <div class="wmt-progress-label"><?php echo esc_html( $percent ); ?>%（<?php echo esc_html( $cnt ); ?> / <?php echo esc_html( $target ); ?> 次）</div>
-            <?php
+        if ((int) $next_tier->cum_count > 0) {
+            $days = (int) $next_tier->cum_count_days;
+            $count = $this->wmt_get_cumulative_count($user_id, $days);
+            $target = (int) $next_tier->cum_count;
+            $targets[] = [
+                'label' => sprintf('近 %d 天消費滿 %d 次，目前 %d 次', $days, $target, $count),
+                'progress' => (int) max(0, min(100, round($count / $target * 100))),
+            ];
         }
-        return ob_get_clean();
+        $html = '<section class="wutm-offer-surface"><h3>下一階級：' . esc_html($next_tier->name) . '</h3>';
+        if (count($targets) > 1) $html .= '<p class="wutm-offer-muted">符合以下任一條件即可進入資格確認。</p>';
+        $html .= '<ul class="wmt-perks-list">';
+        foreach ($targets as $target) $html .= '<li>' . esc_html($target['label']) . '</li>';
+        $html .= '</ul>';
+        if (count($targets) === 1 && $targets[0]['progress'] !== null) {
+            $percent = $targets[0]['progress'];
+            $html .= '<div class="wmt-progress-wrap" role="progressbar" aria-label="下一階級累積進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' . esc_attr($percent) . '"><div class="wmt-progress-bar" style="width:' . esc_attr($percent) . '%"></div></div><p class="wmt-progress-label">' . esc_html($percent) . '%</p>';
+        }
+        return $html . '<p class="wutm-offer-muted">完成訂單後，系統依商店的資格確認時間判定升級。</p></section>';
     }
-
-    /* =================================================================
-     * 我的帳戶 endpoint
-     * ================================================================= */
 
     public function wmt_add_my_account_menu_item( $items ) {
         $new = array();

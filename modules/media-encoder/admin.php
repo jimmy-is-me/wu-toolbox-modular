@@ -69,7 +69,7 @@ function wutm_media_convert_attachment(int $id, bool $delete_original = false, s
         $signature=$restore?'original':wme_signature($s,(int)get_post_field('post_author',$id),$mark,$format);
         if ($preserveMark) $signature=hash('sha256','preserve:'.$signature.':'.($stamp['mark_verified']??''));
         if ($action==='stamp' && !empty($stamp['marked']) && ($stamp['mark_verified']??null)===wme_mark_key($profile,(int)get_post_field('post_author',$id),true)) {
-            return new WP_Error('same','目前浮水印已套用，略過重複壓縮');
+            return new WP_Error('same', wme_unchanged_stamp_message());
         }
         if (!$restore && ($stamp['hash']??'')===$signature && ($action!=='remove' || empty($stamp['marked']))) return new WP_Error('same','相同設定已套用，略過');
         if ($preserveMark) $bytes=file_get_contents($source);
@@ -270,9 +270,9 @@ function wutm_media_settings_page(): void {
       </nav>
       <main class="wme-main">
         <?php if (isset($_GET['updated'])): ?><div class="wme-message" role="status">設定已成功儲存。</div><?php endif; ?>
-        <div id="wme-message" class="wme-message" role="status" aria-live="polite" hidden></div>
+        <div id="wme-message" class="wme-message" role="status" aria-live="polite" tabindex="-1" hidden></div>
         <section class="wme-job" id="wme-scan" hidden aria-label="全庫讀取進度"><div class="wme-row"><strong id="wme-scan-label" role="status" aria-live="polite">準備讀取</strong><div class="wme-actions"><button type="button" class="wme-button" id="wme-scan-stop" disabled>停止讀取</button><button type="button" class="wme-button wme-primary" id="wme-scan-resume" hidden>繼續讀取</button></div></div><p>每批最多 20 筆；只讀取媒體庫紀錄，不會轉換檔案。頁面開啟時會分批讀取，暫停後可接續；清單仍維持分頁，避免一次塞入所有檔案。</p></section>
-        <section class="wme-job" id="wme-job" hidden aria-label="轉換進度"><div class="wme-row"><strong id="wme-job-label">準備轉換</strong><div class="wme-actions"><button type="button" class="wme-button wme-primary" id="wme-resume" hidden>繼續轉換</button><button type="button" class="wme-button" id="wme-hold">暫停</button><button type="button" class="wme-button" id="wme-pause">取消剩餘項目</button></div></div><progress id="wme-progress" max="100" value="0">0%</progress><p>開著面板時會自動逐張處理。離開後保留進度，重新開啟可繼續。取消僅停止尚未處理的項目，已完成的圖片維持原狀。<div id="wme-job-results"></div></p></section>
+        <section class="wme-job" id="wme-job" hidden aria-label="批次處理進度"><div class="wme-row"><strong id="wme-job-label">準備處理</strong><div class="wme-actions"><button type="button" class="wme-button wme-primary" id="wme-resume" hidden>繼續處理</button><button type="button" class="wme-button" id="wme-hold">暫停</button><button type="button" class="wme-button" id="wme-pause">取消剩餘項目</button><button type="button" class="wme-button" id="wme-clear-job" hidden>清除完成紀錄</button></div></div><progress id="wme-progress" max="100" value="0">0%</progress><p id="wme-job-help">面板開啟時會逐張處理。離開後保留進度，重新開啟可繼續。取消只會停止剩餘項目。</p><p id="wme-job-summary" hidden></p><div id="wme-job-results"></div></section>
         <section id="wme-overview" role="tabpanel" aria-labelledby="wme-tab-overview">
           <p>自動轉 WebP 僅處理之後上傳的支援格式。自動套印需先設定並預覽文字或 Logo，再儲存啟用。原檔保留設定只影響新的處理結果。</p>
           <div class="wme-overview-tools"><div class="wme-ring" aria-label="尚未讀取 WebP 比例"><div><strong id="wme-percent">—</strong><span id="wme-ratio-label">本頁 WebP 比例</span></div></div><div class="wme-overview-copy"><p id="wme-summary">按需讀取最近 20 張圖片，查看格式與容量；開啟頁面不會掃描整座媒體庫。</p><div class="wme-actions"><button type="button" class="wme-button wme-primary" data-load>讀取最近圖片</button><button type="button" class="wme-button" data-scan>手動讀取全庫檔案</button><button type="button" class="wme-button" data-go="settings">調整轉換設定</button></div></div></div>

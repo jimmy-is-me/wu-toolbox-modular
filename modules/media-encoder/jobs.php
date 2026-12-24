@@ -35,6 +35,10 @@ function wme_job_input(string $key): string {
     return isset($_POST[$key]) && is_string($_POST[$key]) ? sanitize_text_field(wp_unslash($_POST[$key])) : '';
 }
 
+function wme_unchanged_stamp_message(): string {
+    return '目前浮水印已套用，略過重複壓縮';
+}
+
 function wme_find_media(array $filter, int $cursor, int $limit, int $ceiling = PHP_INT_MAX): array {
     global $wpdb;
     $where=$wpdb->prepare("post_type='attachment' AND post_status IN ('inherit','private','publish') AND ID<=%d",$ceiling);
@@ -164,6 +168,14 @@ function wme_jobs_ajax(): void {
             }
         } elseif ($job) {
             if (!in_array($command,['status','results','references'],true) && wme_job_input('token')!==$job['token']) throw new RuntimeException('此工作已更新，請重新載入狀態');
+            if ($command === 'clear') {
+                if ($kind !== 'batch' || $job['phase'] !== 'done') throw new RuntimeException('只能清除已完成的批次工作紀錄');
+                if ($wpdb->delete($table, ['owner' => $owner, 'kind' => 'batch']) === false) throw new RuntimeException('無法清除批次工作結果，請重試');
+                if (!delete_option($key)) throw new RuntimeException('未能清除工作摘要，請重新載入後重試');
+                $job = [];
+            }
+        }
+        if ($job && $command !== 'start') {
             if ($command==='pause') $job['paused']=true;
             if ($command==='resume' && !in_array($job['phase'],['done','cancelled'],true)) {
                 $job['paused']=false;
@@ -191,7 +203,9 @@ function wme_jobs_ajax(): void {
                 $output['counts']=$wpdb->get_results($wpdb->prepare("SELECT status,COUNT(*) AS qty FROM $table WHERE owner=%d AND kind='batch' GROUP BY status",$owner),ARRAY_A);
                 $after=absint(wme_job_input('after'));
                 if ($command!=='step' || in_array($job['phase'],['done','cancelled'],true)) {
-                    $output['errors']=$wpdb->get_results($wpdb->prepare("SELECT serial,attachment,payload,status FROM $table WHERE owner=%d AND kind='batch' AND status IN ('failed','uncertain','skipped') AND serial>%d ORDER BY serial LIMIT 21",$owner,$after),ARRAY_A);
+                    $repeated = wme_unchanged_stamp_message();
+                    $output['unchangedStamp'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $table WHERE owner=%d AND kind='batch' AND status='skipped' AND payload=%s", $owner, $repeated));
+                    $output['errors']=$wpdb->get_results($wpdb->prepare("SELECT serial,attachment,payload,status FROM $table WHERE owner=%d AND kind='batch' AND status IN ('failed','uncertain','skipped') AND NOT (status='skipped' AND payload=%s) AND serial>%d ORDER BY serial LIMIT 21",$owner,$repeated,$after),ARRAY_A);
                 }
             } elseif ($job['phase']==='done' && $command==='references') {
                 $output+=wme_scan_references($owner,absint(wme_job_input('file_id')));
