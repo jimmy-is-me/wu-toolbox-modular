@@ -11,6 +11,17 @@ WordPress 工具箱的模組化版本。每個功能都是獨立檔案，只有�
 
 WC 優化工具的操作方式請見[手動發票管理](docs/MANUAL-INVOICE.md)。
 
+## v4.6.10
+
+在「Wu Toolbox → 媒體管理」啟用「PDF 檢視器」，於文章新增「PDF 檢視器」區塊並選取 PDF。經典編輯器可從模組設定頁產生短代碼。
+
+`[wutm_pdf id="123" title="商店合作指南" height="640" zoom="width" download="1"]`
+
+- 替換成實際附件 ID。標題留空使用附件標題，高度 320–1200 像素，縮放可選 width（符合寬度）、page（整頁）、actual（100%）。download="0" 僅隱藏下載按鈕，仍保留另開連結。
+- 僅限本站上傳目錄中可公開存取的 PDF。父文章須公開且無密碼。使用自訂權限系統時可透過 wutm_pdf_public_attachment 篩選器回傳 false 排除附件。保密文件請勿使用此功能。
+- 閱讀區左右鍵翻頁，縮圖上下鍵切換，搜尋框 Enter／Shift+Enter 跳到下一筆／上一筆。搜尋依 PDF 文字層順序，無 OCR。檢視器不啟用文件內的連結、腳本、表單或註記。另開原檔由瀏覽器處理。
+- 本機部署 Mozilla PDF.js（pdfjs-dist 6.5.438，Apache-2.0），授權與第三方聲明見 modules/pdf-viewer/pdfjs 下的 LICENSE 檔案。主機須以 JavaScript MIME 類型提供 .mjs 並允許載入同站 worker。舊瀏覽器可直接另開文件。
+
 ## v4.6.9
 
 修正 Cart／Checkout Blocks 運費提示的幣別符號顯示。會員、優惠及媒體操作見下方 v4.6.8 說明。

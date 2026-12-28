@@ -1,0 +1,70 @@
+.wutm-pdf {
+    --line:#dedfd7;
+    --brand:#345744;
+    container-type:inline-size;
+    background:white;
+    color:#20221f;
+    border:1px solid var(--line);
+    border-radius:13px;
+    overflow:hidden;
+    max-width:100%;
+    font:14px/1.5 system-ui,sans-serif;
+    margin-block:1.4em;
+}
+.wutm-pdf *, .wutm-pdf {box-sizing:border-box}
+.wutm-pdf.wutm-pdf [hidden]{display:none}
+.wutm-pdf :is(.pdf-bar,.pdf-tools,.pdf-search,.pdf-tools>div) {
+    display:flex;align-items:center;flex-wrap:wrap;gap:6px;
+}
+.wutm-pdf :is(.pdf-bar,.pdf-tools,.pdf-search){padding:10px 12px;border-bottom:1px solid var(--line)}
+.wutm-pdf .pdf-tools{justify-content:space-between}
+.wutm-pdf .pdf-bar strong{font-size:17px;flex:1 1 140px;overflow-wrap:anywhere}
+.wutm-pdf :is(button,input,select,a) {
+    display:inline-flex;align-items:center;justify-content:center;
+    font:inherit;letter-spacing:normal;text-decoration:none;
+    color:#242824;background:white;border:1px solid var(--line);border-radius:7px;
+    min-height:38px;min-width:38px;width:auto;max-width:100%;margin:0;padding:5px 9px;
+    box-shadow:none;cursor:pointer;line-height:1.4;
+}
+.wutm-pdf .pdf-tools select{appearance:auto;padding:4px 6px}
+.wutm-pdf .pdf-tools input{width:52px;text-align:center;padding:4px;cursor:text}
+.wutm-pdf .pdf-search input{cursor:text}
+.wutm-pdf button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.wutm-pdf :is(button:hover,a:hover,[aria-expanded=true],button[aria-current]){background:#eaf1e9;color:var(--brand);border-color:var(--brand)}
+.wutm-pdf a.pdf-download{background:var(--brand);color:white}
+.wutm-pdf button:disabled{opacity:.42;cursor:default}
+.wutm-pdf :focus-visible{outline:2px solid var(--brand);outline-offset:-3px}
+.wutm-pdf .pdf-status{padding:9px 13px;color:#535d53;font-size:13px}
+.wutm-pdf .pdf-layout{display:flex;height:var(--pdf-height);position:relative}
+.wutm-pdf .pdf-side{position:relative;flex:0 0 132px;overflow:auto;padding:10px;background:white;border-right:1px solid var(--line);z-index:2}
+.wutm-pdf .pdf-side button{display:flex;flex-direction:column;width:100%;height:145px;margin-bottom:8px;gap:5px;font-size:13px}
+.wutm-pdf .pdf-side canvas{max-width:100%;max-height:104px;object-fit:contain;border:1px solid var(--line)}
+.wutm-pdf .pdf-stage{flex:1;min-width:0;background:#eaece6;overflow:auto;padding:14px}
+.wutm-pdf .pdf-sheet{position:relative;margin:auto;background:white;box-shadow:0 2px 8px #20221f15}
+.wutm-pdf .pdf-sheet canvas{display:block;width:100%;height:100%}
+.wutm-pdf .pdf-text {
+    position:absolute;inset:0;overflow:clip;line-height:1;transform-origin:0 0;
+    text-size-adjust:none;-webkit-text-size-adjust:none;
+    --scale-round-x:1px;--scale-round-y:1px;
+    --text-scale-factor:calc(var(--total-scale-factor) * var(--min-font-size,1));
+}
+.wutm-pdf .pdf-text :is(span,br) {
+    position:absolute;color:transparent;white-space:pre;user-select:text;cursor:text;
+    transform-origin:0 0;font-size:calc(var(--text-scale-factor) * var(--font-height));
+    transform:rotate(var(--rotate,0deg)) scaleX(var(--scale-x,1)) scale(calc(1 / var(--min-font-size,1)));
+}
+.wutm-pdf .pdf-text mark{font:inherit;background:#ffcc4480;color:transparent;padding:0}
+.wutm-pdf .pdf-text ::selection{background:#5086dd66;color:transparent}
+.wutm-pdf [data-main-rotation="90"]{transform:rotate(90deg) translateY(-100%)}
+.wutm-pdf [data-main-rotation="180"]{transform:rotate(180deg) translate(-100%,-100%)}
+.wutm-pdf [data-main-rotation="270"]{transform:rotate(270deg) translateX(-100%)}
+.wutm-pdf:fullscreen{display:flex;flex-direction:column;border-radius:0;margin:0;overflow:auto}
+.wutm-pdf:fullscreen .pdf-layout{flex:1;min-height:180px}
+@container (max-width:599px) {
+    .wutm-pdf .pdf-side{position:absolute;inset:0 auto 0 0;width:120px}
+    .wutm-pdf .pdf-tools{gap:8px;padding:8px;justify-content:center}
+    .wutm-pdf .pdf-tools>div{gap:4px}
+    .wutm-pdf .pdf-tools button{padding:4px}
+    .wutm-pdf .pdf-bar strong{flex-basis:100%}
+    .wutm-pdf .pdf-layout{max-height:75vh}
+}

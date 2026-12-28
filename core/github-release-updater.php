@@ -58,6 +58,7 @@ final class WUTM_GitHub_Release_Updater {
         $release_notes = !empty($release['body']) ? wp_kses_post(wpautop($release['body'])) : '';
 
 		$changelog = '
+            <h4>4.6.10</h4><ul><li>新增 PDF 檢視器，可在媒體管理啟用，以區塊或短代碼嵌入公開文件。</li></ul>
             <h4>4.6.9</h4><ul><li>修正區塊購物車與結帳運費提示的幣別符號顯示。</li></ul>
             <h4>4.6.8</h4><ul><li>統一會員中心、點數、階級、折價券與優惠提示的前台外觀。</li><li>改善購物車與結帳優惠資訊，新增媒體編碼器批次完成紀錄清除與略過摘要。</li></ul>
             <h4>4.6.7</h4><ul><li>將既有模組依用途整理為 16 類，調整卡片順序並加入分類篩選。</li><li>分開電商營運、配送、金流與輔助工具，保留各模組原有設定與管理方式。</li></ul>

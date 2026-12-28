@@ -7,7 +7,7 @@ function wutm_presentation_categories(): array {
         '後台介面與操作' => ['admin-bar-cleaner', 'admin-menu-editor', 'postbox-manager', 'classic-features', 'notice-center'],
         '前台介面與互動' => ['marquee-announcements', 'contact-widgets', 'contact-form', 'custom-cursor', 'page-transition', 'timeline', 'homepage-popup', 'google-maps', 'simple-message-board'],
         '內容管理' => ['content-overview', 'gutenberg-manager', 'knowledge-base', 'content-duplicator', 'content-ordering', 'faq-shortcode', 'privacy-policy', 'refund-policy', 'post-optimization', 'revision-manager', 'disable-comments'],
-        '媒體管理' => ['media-library-manager', 'auto-upload-images', 'default-featured-image', 'instant-images', 'clean-youtube-player', 'media-safe-cleaner', 'chunk-upload', 'media-sync', 'enhanced-downloader', 'media-encoder'],
+        '媒體管理' => ['media-library-manager', 'auto-upload-images', 'default-featured-image', 'instant-images', 'clean-youtube-player', 'media-safe-cleaner', 'chunk-upload', 'media-sync', 'enhanced-downloader', 'media-encoder', 'pdf-viewer'],
         'SEO 與流量追蹤' => ['seo-core', '404-redirector', 'smart-301-redirects', 'visitor-tracking', 'advanced-tracking-manager'],
         '效能與系統監控' => ['page-cache', 'website-optimization', 'disk-space-manager', 'disable-emojis', 'transients-manager', 'dashboard-status', 'system-monitor', 'error-monitor'],
         '安全與使用者管理' => ['wordfence', 'captcha', 'hide-login-page', 'login-limiter', 'audit-logger', 'enhanced-user-list', 'role-cleanup-manager', 'spam-cleaner', 'user-switcher'],
