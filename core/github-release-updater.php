@@ -58,6 +58,7 @@ final class WUTM_GitHub_Release_Updater {
         $release_notes = !empty($release['body']) ? wp_kses_post(wpautop($release['body'])) : '';
 
 		$changelog = '
+            <h4>4.6.12</h4><ul><li>調整自訂登入頁、密碼切換與驗證碼排版，已登入的管理員直接開啟入口時前往控制台。</li></ul>
             <h4>4.6.11</h4><ul><li>改善 PDF 讀取相容性，新增文件管理、固定短代碼與閱讀診斷。</li><li>開放三項免費模組，改善一般留言與商品評價相容性、修訂還原及數量限制。</li></ul>
             <h4>4.6.10</h4><ul><li>新增 PDF 檢視器，可在媒體管理啟用，以區塊或短代碼嵌入公開文件。</li></ul>
             <h4>4.6.9</h4><ul><li>修正區塊購物車與結帳運費提示的幣別符號顯示。</li></ul>
