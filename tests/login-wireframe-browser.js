@@ -9,6 +9,8 @@ const root=path.resolve(__dirname,'..');
  for(const css of ['modules/hide-login-page/login-wireframe.css','modules/captcha/wireframe.css'])await page.addStyleTag({content:fs.readFileSync(path.join(root,css),'utf8')});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'No overflow '+width);
  for(const selector of ['#user_login','#user_pass','.wp-hide-pw','.wu-captcha-refresh-btn','.wu-captcha-field input','.button-primary'])assert.equal(Math.round((await page.locator(selector).boundingBox()).height),56,selector);
+ const input=await page.locator('#user_pass').boundingBox(),toggle=await page.locator('.wp-hide-pw').boundingBox();
+ assert(Math.abs(input.y+input.height/2-toggle.y-toggle.height/2)<1,'Password toggle alignment '+width);
  await page.locator('#user_login').fill('test-user');await page.locator('#user_pass').fill('test-password');assert.equal(await page.locator('#user_pass').inputValue(),'test-password');
  assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundImage),'none');
  await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.button-primary').evaluate(e=>getComputedStyle(e).transitionDuration),'0s');

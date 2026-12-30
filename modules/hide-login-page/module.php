@@ -289,6 +289,10 @@ final class WU_Hide_Login_Page {
     }
 
     public function login_appearance() {
+        add_action('login_footer', static function () {
+            // Move the original notice without changing its ID or live region.
+            echo '<script>(function(){var f=document.getElementById("loginform"),e=document.getElementById("login_error");if(f&&e&&!f.contains(e))f.prepend(e);})();</script>';
+        });
         $color = sanitize_hex_color((string) $this->options['background_color']);
         if (!$color || $color === '#f0f0f1') $color = '#ffffff';
         $image = esc_url((string) $this->options['background_image']);
@@ -303,6 +307,10 @@ final class WU_Hide_Login_Page {
         $css .= '}';
         $css .= 'body.login #loginform,body.login #lostpasswordform,body.login #registerform{border-radius:' . $radius . 'px;overflow:hidden;}';
         $css .= 'body.login .message,body.login .notice,body.login #login_error{border-radius:' . $radius . 'px;}';
+        $logo = wp_get_attachment_image_url((int) get_theme_mod('custom_logo'), 'medium');
+        if ($logo) {
+            $css .= 'body.login #login h1 a{background-image:url("' . esc_url($logo, ['https','http']) . '");}';
+        }
         if (!empty($this->options['hide_login_logo'])) {
             $css .= 'body.login #login h1{display:none!important;}body.login #login{padding-top:8vh;}';
         }
@@ -376,6 +384,18 @@ final class WU_Hide_Login_Page {
     public function render_custom_login() {
         if (empty($this->options['enabled'])) return;
         if ($this->request_path() !== $this->custom_login_path() && !get_query_var('wutm_hidden_login')) return;
+
+        if (!defined('DONOTCACHEPAGE')) define('DONOTCACHEPAGE', true);
+        nocache_headers();
+        // Explicit return URLs, interim sessions and account actions belong to core.
+        if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET'
+            && $this->request_path() === $this->custom_login_path()
+            && !array_diff_key($_GET, ['action' => true, 'wp_lang' => true])
+            && ($_GET['action'] ?? 'login') === 'login'
+            && is_user_logged_in() && current_user_can('manage_options')) {
+            wp_safe_redirect(admin_url());
+            exit;
+        }
 
         /*
          * wp-login.php normally runs in the global scope. Because this module
