@@ -23,6 +23,8 @@ class WU_Revision_Manager {
             'post_types' => array('post', 'page')
         ));
         
+        $this->settings = wp_parse_args((array)$this->settings, ['enabled'=>false,'max_revisions'=>5,'post_types'=>['post','page']]);
+        $this->settings['post_types'] = (array)$this->settings['post_types'];
         $this->init_hooks();
     }
     
@@ -37,6 +39,7 @@ class WU_Revision_Manager {
         // 修訂版本限制
         if ($this->settings['enabled']) {
             add_filter('wp_revisions_to_keep', array($this, 'limit_revisions'), 10, 2);
+            add_filter('wp_save_post_revision_revisions_before_deletion', [$this,'pruning_candidates'], 10, 2);
         }
         
         // AJAX 處理
@@ -62,6 +65,7 @@ class WU_Revision_Manager {
      * 初始化設定
      */
     public function init_settings() {
+        if (!wutm_can_configure('revision-manager')) return;
         register_setting(
             'wu_revision_manager_group',
             $this->option_name,
@@ -77,7 +81,7 @@ class WU_Revision_Manager {
         
         add_settings_field(
             'enabled',
-            '啟用修訂版本限制',
+            '啟用修訂版本數量限制',
             array($this, 'enabled_callback'),
             'wu_revision_manager',
             'wu_revision_manager_section'
@@ -104,7 +108,7 @@ class WU_Revision_Manager {
      * 設定區段說明
      */
     public function section_callback() {
-        echo '<p><strong>注意：</strong>修訂版本儲存在資料庫中，如果儲存過多，可能會導致資料庫膨脹。這種膨脹可能會導致查詢速度變慢，從而對效能產生顯著影響。</p>';
+        echo '<p>超過設定數量後，WordPress 會在後續儲存時依規則移除較舊版本。</p>';
     }
     
     /**
@@ -122,7 +126,7 @@ class WU_Revision_Manager {
     public function max_revisions_callback() {
         $max_revisions = isset($this->settings['max_revisions']) ? $this->settings['max_revisions'] : 5;
         echo '<input type="number" id="max_revisions" name="' . $this->option_name . '[max_revisions]" value="' . esc_attr($max_revisions) . '" min="1" max="100" />';
-        echo '<p class="description">設定每個文章/頁面保留的最大修訂版本數量（建議：5-10個）</p>';
+        echo '<p class="description">每篇保留 1 至 100 筆一般修訂，不含自動儲存。</p>';
     }
     
     /**
@@ -145,16 +149,17 @@ class WU_Revision_Manager {
      * 清理設定
      */
     public function sanitize_settings($input) {
+        if (!wutm_can_configure('revision-manager')) return $this->settings;
         $sanitized = array();
         
-        $sanitized['enabled'] = isset($input['enabled']) ? true : false;
-        $sanitized['max_revisions'] = absint($input['max_revisions']);
+        $sanitized['enabled'] = !empty($input['enabled']);
+        $sanitized['max_revisions'] = absint($input['max_revisions'] ?? 10);
         $sanitized['max_revisions'] = max(1, min(100, $sanitized['max_revisions']));
         
         if (isset($input['post_types']) && is_array($input['post_types'])) {
             $sanitized['post_types'] = array_map('sanitize_text_field', $input['post_types']);
         } else {
-            $sanitized['post_types'] = array('post', 'page');
+            $sanitized['post_types'] = [];
         }
         
         return $sanitized;
@@ -172,303 +177,121 @@ class WU_Revision_Manager {
             return $num;
         }
         
-        return $this->settings['max_revisions'];
+        $limit = max(1, (int) $this->settings['max_revisions']);
+        return $num < 0 ? $limit : min($num, $limit);
     }
-    
-    /**
-     * 管理員頁面
-     */
-    public function admin_page() {
-        if (isset($_POST['submit'])) {
-            $this->settings = get_option($this->option_name, array());
-        }
-        
-        $revision_stats = $this->get_revision_stats();
-        ?>
-        <div class="wrap">
-            <h1>修訂版本管理</h1>
-            
-            <div class="wu-revision-manager-container">
-                <!-- 設定表單 -->
-                <div class="wu-settings-section">
-                    <h2>基本設定</h2>
-                    <form method="post" action="options.php">
-                        <?php
-                        settings_fields('wu_revision_manager_group');
-                        do_settings_sections('wu_revision_manager');
-                        submit_button('儲存設定');
-                        ?>
-                    </form>
-                </div>
-                
-                <!-- 統計資訊 -->
-                <div class="wu-stats-section">
-                    <h2>修訂版本統計</h2>
-                    <div class="wu-stats-grid">
-                        <div class="wu-stat-box">
-                            <h3>總修訂版本數</h3>
-                            <p class="wu-stat-number"><?php echo number_format($revision_stats['total_revisions']); ?></p>
-                        </div>
-                        <div class="wu-stat-box">
-                            <h3>受影響的文章</h3>
-                            <p class="wu-stat-number"><?php echo number_format($revision_stats['affected_posts']); ?></p>
-                        </div>
-                        <div class="wu-stat-box">
-                            <h3>資料庫大小影響</h3>
-                            <p class="wu-stat-number"><?php echo size_format($revision_stats['estimated_size']); ?></p>
-                        </div>
-                    </div>
-                </div>
-                
-                <!-- 操作按鈕 -->
-                <div class="wu-actions-section">
-                    <h2>批量操作</h2>
-                    <div class="wu-action-buttons">
-                        <button type="button" class="button button-primary" id="wu-remove-all-revisions">
-                            一鍵移除所有修訂版本
-                        </button>
-                        <button type="button" class="button button-secondary" id="wu-refresh-stats">
-                            重新整理統計
-                        </button>
-                    </div>
-                    <div id="wu-action-result" style="margin-top: 10px;"></div>
-                </div>
-                
-                <!-- 詳細資訊 -->
-                <div class="wu-details-section">
-                    <h2>詳細資訊</h2>
-                    <div class="wu-details-content">
-                        <h3>修訂版本說明</h3>
-                        <ul>
-                            <li><strong>修訂版本</strong>：WordPress 自動儲存的文章修改歷史記錄</li>
-                            <li><strong>資料庫影響</strong>：過多的修訂版本會導致資料庫膨脹，影響查詢效能</li>
-                            <li><strong>建議設定</strong>：每個文章保留 5-10 個修訂版本即可</li>
-                            <li><strong>安全提醒</strong>：移除修訂版本是永久性操作，請謹慎使用</li>
-                        </ul>
-                        
-                        <h3>效能優化建議</h3>
-                        <ul>
-                            <li>定期清理過多的修訂版本</li>
-                            <li>設定合理的修訂版本數量限制</li>
-                            <li>監控資料庫大小變化</li>
-                            <li>考慮使用資料庫優化工具</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <style>
-        .wu-revision-manager-container {
-            max-width: 1200px;
-        }
-        .wu-settings-section,
-        .wu-stats-section,
-        .wu-actions-section,
-        .wu-details-section {
-            background: #fff;
-            padding: 20px;
-            margin: 20px 0;
-            border: 1px solid #ccd0d4;
-            border-radius: 4px;
-        }
-        .wu-stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 20px;
-            margin: 20px 0;
-        }
-        .wu-stat-box {
-            text-align: center;
-            padding: 20px;
-            background: #f8f9fa;
-            border-radius: 4px;
-            border: 1px solid #dee2e6;
-        }
-        .wu-stat-number {
-            font-size: 24px;
-            font-weight: bold;
-            color: #0073aa;
-            margin: 10px 0;
-        }
-        .wu-action-buttons {
-            margin: 20px 0;
-        }
-        .wu-action-buttons .button {
-            margin-right: 10px;
-        }
-        .wu-details-content ul {
-            margin-left: 20px;
-        }
-        .wu-details-content li {
-            margin: 8px 0;
-        }
-        </style>
-        
-        <script>
-        jQuery(document).ready(function($) {
-            // 移除所有修訂版本
-            $('#wu-remove-all-revisions').on('click', function() {
-                if (!confirm('確定要移除所有修訂版本嗎？此操作無法復原！')) {
-                    return;
-                }
-                
-                var button = $(this);
-                var originalText = button.text();
-                button.prop('disabled', true).text('處理中...');
-                
-                $.ajax({
-                    url: ajaxurl,
-                    type: 'POST',
-                    data: {
-                        action: 'wu_remove_all_revisions',
-                        nonce: '<?php echo wp_create_nonce('wu_remove_revisions'); ?>'
-                    },
-                    success: function(response) {
-                        if (response.success) {
-                            $('#wu-action-result').html('<div class="notice notice-success"><p>' + response.data.message + '</p></div>');
-                            // 重新整理統計
-                            $('#wu-refresh-stats').click();
-                        } else {
-                            $('#wu-action-result').html('<div class="notice notice-error"><p>錯誤：' + response.data + '</p></div>');
-                        }
-                    },
-                    error: function() {
-                        $('#wu-action-result').html('<div class="notice notice-error"><p>請求失敗，請重試</p></div>');
-                    },
-                    complete: function() {
-                        button.prop('disabled', false).text(originalText);
-                    }
-                });
-            });
-            
-            // 重新整理統計
-            $('#wu-refresh-stats').on('click', function() {
-                var button = $(this);
-                var originalText = button.text();
-                button.prop('disabled', true).text('更新中...');
-                
-                $.ajax({
-                    url: ajaxurl,
-                    type: 'POST',
-                    data: {
-                        action: 'wu_get_revision_stats',
-                        nonce: '<?php echo wp_create_nonce('wu_get_stats'); ?>'
-                    },
-                    success: function(response) {
-                        if (response.success) {
-                            location.reload();
-                        }
-                    },
-                    complete: function() {
-                        button.prop('disabled', false).text(originalText);
-                    }
-                });
-            });
+
+    public function pruning_candidates($rows, $id) {
+        if (!in_array(get_post_type($id), $this->settings['post_types'], true)) return $rows;
+        $rows = array_filter($rows, static function ($row) {
+            return !wp_is_post_autosave($row);
         });
-        </script>
-        <?php
+        // Core prunes during wp_update_post, before restore copies revision metadata.
+        // The visual editor saves restored content through REST without sending a revision ID.
+        $limit = wp_revisions_to_keep(get_post($id));
+        if ($limit > 0 && count($rows) > $limit) {
+            $source = null;
+            if (defined('REST_REQUEST') && REST_REQUEST) {
+                $latest = end($rows);
+                foreach (array_slice($rows, 0, count($rows)-$limit) as $candidate) {
+                    if ($candidate->post_content === $latest->post_content &&
+                        $candidate->post_title === $latest->post_title &&
+                        $candidate->post_excerpt === $latest->post_excerpt) {
+                        $source = $candidate;
+                        break;
+                    }
+                }
+            }
+            foreach (debug_backtrace(0, 20) as $frame) {
+                if ($frame['function'] !== 'wp_restore_post_revision') continue;
+                $arg = $frame['args'][0] ?? null;
+                $source = $rows[is_array($arg) ? ($arg['ID'] ?? 0) : absint($arg)] ?? null;
+                break;
+            }
+            if ($source) {
+                unset($rows[$source->ID]);
+                if ($limit > 1) $rows[$source->ID] = $source;
+            }
+        }
+        return $rows;
     }
-    
-    /**
-     * 獲取修訂版本統計
-     */
+
+    public function admin_page() {
+        if (!wutm_can_configure('revision-manager')) wp_die('權限不足。');
+        global $wpdb;
+        $stats = $this->get_revision_stats();
+        $recent = $wpdb->get_results("SELECT post_parent, MAX(ID) AS rid FROM {$wpdb->posts}
+            WHERE post_type='revision' AND post_name NOT LIKE '%-autosave-%'
+            GROUP BY post_parent ORDER BY rid DESC LIMIT 10");
+        wutm_admin_page_open('修訂版本管理','保留文章的歷史版本，方便修改錯誤時還原。');
+        ?>
+        <section class="wu-info-panel">
+            <?php settings_errors(); ?>
+            <form method="post" action="options.php">
+                <?php settings_fields('wu_revision_manager_group'); do_settings_sections('wu_revision_manager'); ?>
+                <p>目前生效的上限（仍受文章類型及網站政策限制）</p>
+                <?php foreach (get_post_types(['public'=>true],'objects') as $type):
+                    $limit = wp_revisions_to_keep(new WP_Post((object)['post_type'=>$type->name]));
+                    $hint = !post_type_supports($type->name,'revisions') ? '此類型不支援修訂' :
+                        ($limit === 0 ? (!WP_POST_REVISIONS ? '網站 WP_POST_REVISIONS 已停用' : '網站規則已停用') :
+                        ($limit < 0 ? '不限' : $limit.' 筆')); ?>
+                    <div><?php echo esc_html($type->label.' · '.$hint); ?></div>
+                <?php endforeach; submit_button('儲存設定'); ?>
+            </form>
+        </section>
+        <section class="wu-info-panel">
+            <h2>修訂紀錄</h2>
+            <p><?php echo (int)$stats['affected_posts']; ?> 篇內容，合計 <?php echo (int)$stats['total_revisions']; ?> 筆一般修訂。</p>
+            <?php foreach ($recent as $row):
+                if (!current_user_can('edit_post',$row->post_parent)) continue; ?>
+                <p><a href="<?php echo esc_url(admin_url('revision.php?revision='.(int)$row->rid)); ?>"><?php echo esc_html(get_the_title($row->post_parent) ?: '未命名內容'); ?></a></p>
+            <?php endforeach; ?>
+            <details><summary>進階管理</summary>
+                <p>永久清除全站所有文章類型的一般修訂，保留目前內容和自動儲存。無法復原，建議先備份。</p>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-ajax.php')); ?>"
+                    onsubmit="return confirm('永久清除全站 <?php echo (int)$stats['total_revisions']; ?> 筆一般修訂？此操作無法復原。')">
+                    <input type="hidden" name="action" value="wu_remove_all_revisions">
+                    <input type="hidden" name="quantity" value="<?php echo (int)$stats['total_revisions']; ?>">
+                    <?php wp_nonce_field('wu_remove_revisions','nonce'); ?>
+                    <label><input type="checkbox" name="confirm" value="1" required> 我了解會失去歷史版本</label>
+                    <button class="button">清除全部一般修訂版本</button>
+                </form>
+            </details>
+        </section>
+        <?php
+        wutm_admin_page_close();
+    }
+
     private function get_revision_stats() {
         global $wpdb;
-        
-        $stats = array(
-            'total_revisions' => 0,
-            'affected_posts' => 0,
-            'estimated_size' => 0
-        );
-        
-        // 總修訂版本數
-        $stats['total_revisions'] = $wpdb->get_var("
-            SELECT COUNT(*) FROM {$wpdb->posts} 
-            WHERE post_type = 'revision'
-        ");
-        
-        // 受影響的文章數
-        $stats['affected_posts'] = $wpdb->get_var("
-            SELECT COUNT(DISTINCT post_parent) FROM {$wpdb->posts} 
-            WHERE post_type = 'revision'
-        ");
-        
-        // 估算資料庫大小影響（每個修訂版本約 2KB）
-        $stats['estimated_size'] = $stats['total_revisions'] * 2048;
-        
-        return $stats;
+        return $wpdb->get_row("SELECT COUNT(*) total_revisions, COUNT(DISTINCT post_parent) affected_posts
+            FROM {$wpdb->posts} WHERE post_type='revision' AND post_name NOT LIKE '%-autosave-%'", ARRAY_A);
     }
-    
-    /**
-     * AJAX：移除所有修訂版本
-     */
+
     public function ajax_remove_all_revisions() {
-        // 檢查權限
-        if (!current_user_can('manage_options')) {
-            wp_die('權限不足');
+        if (!wutm_can_configure('revision-manager')) wp_die('權限不足。');
+        check_ajax_referer('wu_remove_revisions','nonce');
+        if (empty($_POST['confirm']) || (int)($_POST['quantity'] ?? -1) !== (int)$this->get_revision_stats()['total_revisions']) {
+            wp_die('請重新確認清除範圍。');
         }
-        
-        // 檢查 nonce
-        if (!wp_verify_nonce($_POST['nonce'], 'wu_remove_revisions')) {
-            wp_die('安全檢查失敗');
-        }
-        
         global $wpdb;
-        
-        // 開始事務
-        $wpdb->query('START TRANSACTION');
-        
-        try {
-            // 移除所有修訂版本
-            $deleted_count = $wpdb->query("
-                DELETE FROM {$wpdb->posts} 
-                WHERE post_type = 'revision'
-            ");
-            
-            if ($deleted_count === false) {
-                throw new Exception('資料庫操作失敗');
+        $last = (int)$wpdb->get_var("SELECT MAX(ID) FROM {$wpdb->posts} WHERE post_type='revision'");
+        do {
+            $ids = $wpdb->get_col($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE post_type='revision'
+                AND post_name NOT LIKE '%%-autosave-%%' AND ID <= %d ORDER BY ID LIMIT 100", $last));
+            foreach ($ids as $id) {
+                if (!wp_delete_post_revision($id)) wp_die('清除未完成，請返回檢查剩餘筆數。');
             }
-            
-            // 清理修訂版本相關的 meta 資料
-            $wpdb->query("
-                DELETE pm FROM {$wpdb->postmeta} pm
-                LEFT JOIN {$wpdb->posts} p ON pm.post_id = p.ID
-                WHERE p.ID IS NULL
-            ");
-            
-            // 提交事務
-            $wpdb->query('COMMIT');
-            
-            // 清理快取
-            wp_cache_flush();
-            
-            wp_send_json_success(array(
-                'message' => sprintf('成功移除 %d 個修訂版本！', $deleted_count)
-            ));
-            
-        } catch (Exception $e) {
-            // 回滾事務
-            $wpdb->query('ROLLBACK');
-            wp_send_json_error('操作失敗：' . $e->getMessage());
-        }
+        } while ($ids);
+        wp_safe_redirect(admin_url('admin.php?page=wu-revision-manager'));
+        exit;
     }
-    
-    /**
-     * AJAX：獲取統計資訊
-     */
+
     public function ajax_get_revision_stats() {
-        if (!current_user_can('manage_options')) {
-            wp_die('權限不足');
-        }
-        
-        if (!wp_verify_nonce($_POST['nonce'], 'wu_get_stats')) {
-            wp_die('安全檢查失敗');
-        }
-        
-        wp_send_json_success();
+        if (!wutm_can_configure('revision-manager')) wp_die('權限不足。');
+        check_ajax_referer('wu_get_stats','nonce');
+        wp_send_json_success($this->get_revision_stats());
     }
 }
 
-// 初始化修訂版本管理器
 new WU_Revision_Manager();

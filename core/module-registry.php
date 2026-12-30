@@ -59,7 +59,7 @@ function wutm_modules(): array {
         'timeline' => ['name' => '時間軸 Timeline', 'description' => '建立時間軸，選擇垂直、里程碑或互動刻度樣式，再把短代碼貼到要展示的頁面。', 'group' => '前台介面', 'icon' => '◷', 'settings_page' => 'wu-timeline'],
         'homepage-popup' => ['name' => '首頁 Popup 彈出視窗', 'description' => '在首頁顯示活動圖片、文字與連結，可隨機輪播並設定出現時機。', 'search_keywords' => 'PopUp Roulette Popup', 'group' => '前台介面', 'icon' => '🖼️'],
         'error-monitor' => ['name' => '錯誤監控', 'description' => '網站出錯時，依發生時間查看 PHP 錯誤、例外與致命錯誤。分享紀錄前請遮蔽敏感資料。', 'group' => '監控追蹤', 'icon' => '🧯'],
-        'disable-comments' => ['name' => '留言停用', 'description' => '關閉網站留言、其他網站的引用通知（Pingback）及後台留言入口。', 'group' => '安全性', 'icon' => '🚫'],
+        'disable-comments' => ['requires_license' => false, 'default_enabled' => true, 'name' => '留言停用', 'description' => '關閉一般文章、頁面的留言與引用通知，保留商品評價及訂單備註。', 'group' => '安全性', 'icon' => '🚫'],
         'dashboard-status' => ['name' => '儀表板狀態', 'description' => '快速查看網域、SSL 憑證、PHP 版本、磁碟與網站健康。要追查效能問題可用「系統監控」。', 'search_keywords' => 'WordPress', 'group' => '後台介面', 'icon' => '📊'],
         'data-import-export' => ['name' => '資料匯入／匯出', 'description' => '搬移使用者、WooCommerce 訂單或舊密碼驗證資料。匯入前先備份，匯出檔請妥善保管。', 'group' => '特殊工具', 'icon' => '🔄'],
         'all-fields-overview' => ['name' => '顯示網站所有欄位', 'description' => '查看文章、使用者、分類及留言的額外欄位（Meta），包含 ACF 資料。分享前請確認沒有個資。', 'group' => '特殊工具', 'icon' => '🗂️', 'settings_page' => 'wu-all-fields-overview'],
@@ -67,7 +67,7 @@ function wutm_modules(): array {
         'page-cache' => ['name' => '頁面快取', 'description' => '為未登入訪客快取公開頁面。內容更新後仍看到舊版時，可檢查快取期限、排除原因及清除結果。', 'search_keywords' => 'GZIP TTL', 'group' => '效能優化', 'icon' => '⚡', 'settings_page' => 'wu-page-cache'],
         'website-optimization' => ['name' => '網站優化', 'description' => '設定隨機內容導向、後台定期連線（Heartbeat）及站內引用通知（Pingback）。', 'group' => '效能優化', 'settings_page' => 'wu-website-optimization'],
         'disk-space-manager' => ['name' => '磁碟空間管理', 'description' => '掃描 wp-content 資料夾找出佔用空間的大檔案。清理前先確認用途並備份。', 'group' => '效能優化', 'icon' => '💾'],
-        'disable-emojis' => ['name' => '禁用表情符號', 'description' => '停用 WordPress 前後台額外載入的表情符號資源及轉換功能。', 'search_keywords' => 'Emoji', 'group' => '效能優化', 'icon' => '🙂', 'settings_page' => 'wu-disable-emojis'],
+        'disable-emojis' => ['requires_license' => false, 'default_enabled' => true, 'name' => '禁用表情符號', 'description' => '停用 WordPress 前後台額外載入的表情符號資源及轉換功能。', 'search_keywords' => 'Emoji', 'group' => '效能優化', 'icon' => '🙂', 'settings_page' => 'wu-disable-emojis'],
         'fluent-smtp' => ['name' => 'FluentSMTP', 'description' => '安裝並啟用 FluentSMTP 設定網站寄信服務。完成後請寄一封測試信確認收件。', 'group' => '郵件工具', 'icon' => '✉️', 'settings_page' => 'wu-fluent-smtp', 'tag' => '第三方外掛'],
         'email-tracking' => ['name' => '郵件追蹤', 'description' => '依日期和狀態查詢寄信紀錄，設定信件保留天數。網站送出成功後仍需確認收件匣。', 'group' => '郵件工具', 'icon' => '📧', 'settings_page' => 'wu-email-tracking'],
         'enhanced-downloader' => ['name' => '增強下載器', 'description' => '提供媒體下載與附件網址，並設定哪些人可存取檔案。可用不同帳號測試下載權限。', 'group' => '後台介面', 'icon' => '⬇️'],
@@ -103,7 +103,7 @@ function wutm_modules(): array {
         'media-encoder' => ['name' => '媒體編碼器', 'description' => '調整圖片尺寸、轉 WebP、清除 EXIF 或套用浮水印。媒體庫可處理單張圖片，批次面板可保存工作進度並檢查重複檔案。', 'search_keywords' => 'Logo', 'group' => '媒體工具', 'icon' => '🎬'],
         'moving-mode' => ['name' => '維護模式', 'description' => '維護網站時讓訪客看到維護頁面。請用無痕視窗確認，施工完成後記得關閉。', 'group' => '效能優化', 'icon' => '🚧'],
         'post-optimization' => ['name' => '文章瀏覽及目錄', 'description' => '查看文章瀏覽量及熱門文章，或依標題建立內嵌及動態島目錄。目錄沒出現時先檢查標題數量。', 'group' => '內容管理', 'icon' => '👁️'],
-        'revision-manager' => ['name' => '版本管理', 'description' => '設定每篇文章及頁面保留幾份修訂版本。清理舊版本前，請確認不再需要還原這些內容。', 'group' => '內容管理', 'icon' => '🗂️'],
+        'revision-manager' => ['requires_license' => false, 'default_enabled' => true, 'name' => '版本管理', 'description' => '設定每篇文章及頁面保留幾份修訂版本。清理舊版本前，請確認不再需要還原這些內容。', 'group' => '內容管理', 'icon' => '🗂️'],
         'system-monitor' => ['name' => '系統監控', 'description' => '網站變慢時，查看 PHP、主機、資料庫、記憶體與外掛效能。追查錯誤訊息請用「錯誤監控」。', 'group' => '監控追蹤', 'icon' => '🖥️'],
         'site-optimization' => ['name' => '網站修復工具', 'description' => '遇到後台相容性問題時，逐項啟用對應修復。每次只改一項，回到原頁確認效果。', 'group' => '特殊工具', 'icon' => '🛠️'],
         'role-cleanup-manager' => ['name' => '使用者角色管理與清理', 'description' => '查看角色及所屬帳號。先將成員移到適合的角色，再刪除已無人使用的自訂角色。', 'group' => '特殊工具', 'icon' => '👤', 'settings_page' => 'wu-role-cleanup-manager'],
@@ -300,3 +300,28 @@ add_action('admin_init', function (): void {
     wp_safe_redirect(admin_url('admin.php?page=wu-wc-optimization-tools'));
     exit;
 });
+
+
+function wutm_requires_license(array $module): bool {
+    return ($module['requires_license'] ?? true) !== false;
+}
+
+function wutm_initialize_install(): void {
+    global $wpdb;
+    if (get_option('wutm_install_generation', false)) return;
+    // Check before activation redirect and legacy migrations create options.
+    $patterns = array_map(static function ($prefix) use ($wpdb) {
+        return $wpdb->esc_like($prefix) . '%';
+    }, ['wutm_', 'wumetax_module_', 'wu_revision_manager_settings']);
+    $prior = $wpdb->get_var($wpdb->prepare(
+        "SELECT 1 FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s LIMIT 1",
+        ...$patterns
+    ));
+    if ($wpdb->last_error || !add_option('wutm_install_generation', WUTM_VERSION, '', false) || $prior) return;
+    foreach (wutm_modules() as $key => $module) {
+        if (!wutm_requires_license($module) && !empty($module['default_enabled'])) {
+            add_option(wutm_module_option($key), 1, '', false);
+        }
+    }
+    add_option('wu_revision_manager_settings', ['enabled'=>true,'max_revisions'=>10,'post_types'=>['post','page']], '', false);
+}

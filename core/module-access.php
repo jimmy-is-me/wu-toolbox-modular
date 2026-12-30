@@ -179,3 +179,7 @@ add_filter('submenu_file', static function ($current) {
     wutm_prune_restricted_module_menus();
     return $current;
 }, PHP_INT_MAX);
+
+function wutm_can_configure(string $key): bool {
+    return wutm_toolbox_can_manage() || (current_user_can('manage_options') && wutm_module_is_shared($key));
+}

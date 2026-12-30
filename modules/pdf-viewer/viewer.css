@@ -68,3 +68,12 @@
     .wutm-pdf .pdf-bar strong{flex-basis:100%}
     .wutm-pdf .pdf-layout{max-height:75vh}
 }
+
+.wutm-pdf {border-width:var(--pdf-border,1px);border-radius:var(--pdf-radius,13px)}
+.wutm-pdf .pdf-native {display:block;width:100%;height:var(--pdf-height);border:0}
+.wutm-pdf .pdf-bar:not(:has(strong,a:not([hidden]))){display:none}
+@container (max-width:599px) {
+    .wutm-pdf .pdf-native,.wutm-pdf .pdf-layout {height:var(--pdf-mobile,560px);max-height:85vh}
+    .wutm-pdf .pdf-tools>div:first-child {flex-basis:100%;justify-content:center}
+    .wutm-pdf .pdf-tools button {min-width:34px}
+}

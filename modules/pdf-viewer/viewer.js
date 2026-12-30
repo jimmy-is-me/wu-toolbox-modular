@@ -12,14 +12,36 @@
             '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[icon]+'"/></svg></button>';
     }
 
+    function fallback(root, message) {
+        const open = root.querySelector('.pdf-open');
+        open.hidden = false;
+        const status = root.querySelector('.pdf-status');
+        status.textContent = message || '無法啟動閱讀器，請另開 PDF。';
+        if (navigator.pdfViewerEnabled !== false && !root.querySelector('.pdf-native')) {
+            const frame = document.createElement('object');
+            frame.className = 'pdf-native';
+            frame.type = 'application/pdf';
+            frame.data = open.href;
+            frame.setAttribute('aria-label', root.getAttribute('aria-label'));
+            frame.textContent = '瀏覽器未能內嵌文件，請使用上方另開連結。';
+            status.before(frame);
+            status.textContent += ' 已嘗試使用瀏覽器內建閱讀器。';
+        }
+    }
+
     async function start(root) {
+        const options = JSON.parse(root.dataset.options || '{}');
         const status = root.querySelector('.pdf-status');
         const base = root.dataset.engine;
         status.textContent = '正在載入 PDF…';
         let lib, doc;
         try {
-            lib = await import(base + 'pdf.min.mjs');
-            lib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
+            let timer;
+            try {
+                lib = await Promise.race([import(base + 'pdf-6.5.438.min.js'),
+                    new Promise((_,reject)=>{ timer = setTimeout(()=>reject(new Error('timeout')),30000); })]);
+            } finally { clearTimeout(timer); }
+            lib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker-6.5.438.min.js';
             const task = lib.getDocument({
                 url:root.querySelector('.pdf-open').href, enableXfa:false, isEvalSupported:false,
                 cMapUrl:base+'cmaps/', cMapPacked:true, standardFontDataUrl:base+'standard_fonts/',
@@ -29,7 +51,7 @@
         } catch (e) {
             status.textContent = !lib ? '瀏覽器不支援或閱讀元件無法載入，請另開 PDF。' :
                 e.status === 404 ? '找不到檔案，請確認文件網址。' : '無法讀取 PDF，可能是檔案受保護、損壞或連線失敗。請另開 PDF。';
-            return;
+            return fallback(root,status.textContent);
         }
         const total = doc.numPages;
         // Only constant UI markup. PDF text is rendered by TextLayer and never interpreted as HTML.
@@ -50,8 +72,11 @@
         let page = 1, angle = 0, scale = 1, serial = 0, renderTask, layer, activePage;
         let hits = [], index = -1, searchId = 0, timer, narrow = root.clientWidth < 600;
         $('.pdf-tools span').textContent = total;
-        zoom.value = root.dataset.zoom;
+        zoom.value = narrow ? 'width' : root.dataset.zoom;
+        key('side').hidden = options.sidebar === false;
+        key('find').hidden = options.search === false;
         function panel(open) {
+            open = open && options.sidebar !== false;
             side.hidden = !open;
             key('side').setAttribute('aria-expanded', String(open));
             if (open) reveal();
@@ -137,12 +162,15 @@
         }
         async function draw() {
             if (!visible) return;
+            root.querySelector('.pdf-native')?.remove();
+            root.querySelector('.pdf-layout').hidden = false;
             const current = ++serial;
             renderTask?.cancel();
             layer?.cancel();
             layer = null;
             stage.replaceChildren();
             status.textContent = '正在繪製第 '+page+' 頁…';
+            let painted = false;
             try {
                 const p = await doc.getPage(page);
                 if (current !== serial) return;
@@ -170,6 +198,7 @@
                 stage.scrollTo(0,0);
                 renderTask = p.render({canvas,viewport,transform:[ratio,0,0,ratio,0,0],annotationMode:lib.AnnotationMode.DISABLE});
                 await renderTask.promise;
+                painted = true;
                 if (current !== serial) return;
                 const text = document.createElement('div');
                 text.className = 'pdf-text';
@@ -181,7 +210,15 @@
                 status.textContent = '第 '+page+' 頁，共 '+total+' 頁'+(text.textContent.trim()?'':' · 本頁無可搜尋文字，可能為掃描影像。');
                 highlight();
             } catch {
-                if (current === serial) status.textContent = '此頁無法完整顯示，請另開 PDF。';
+                if (current === serial) {
+                    root.querySelector('.pdf-open').hidden = false;
+                    status.textContent = '此頁無法完整顯示，請另開 PDF。';
+                    if (!painted) {
+                        stage.replaceChildren();
+                        root.querySelector('.pdf-layout').hidden = true;
+                        fallback(root,status.textContent);
+                    }
+                }
             }
         }
         function go(n) {
@@ -258,7 +295,7 @@
             draw();
         };
         key('rotate').onclick = ()=>{ angle+=90; draw(); };
-        key('full').hidden = !document.fullscreenEnabled;
+        key('full').hidden = !document.fullscreenEnabled || options.full === false;
         key('full').onclick = async () => {
             try { if (document.fullscreenElement) await document.exitFullscreen(); else await root.requestFullscreen(); }
             catch { status.textContent = '無法切換全螢幕，請另開 PDF。'; }
@@ -280,8 +317,8 @@
             side.children[page-1]?.focus({preventScroll:true});
         });
         panel(!narrow);
-        go(1);
-        requestAnimationFrame(()=>makeThumbs(1));
+        go(options.page || 1);
+        if (options.sidebar !== false) requestAnimationFrame(()=>makeThumbs(1));
         let resize;
         const visibility = new IntersectionObserver(([entry]) => {
             if (entry.isIntersecting === visible) return;
@@ -309,14 +346,17 @@
             const small = root.clientWidth < 600;
             if (small !== narrow) { narrow = small; panel(!small); }
             clearTimeout(resize);
-            if (visible) resize = setTimeout(draw,120);
+            if (visible && !root.querySelector('.pdf-native')) resize = setTimeout(draw,120);
         }).observe(stage);
     }
-    if (!window.IntersectionObserver || !window.ResizeObserver) return;
+    if (!window.IntersectionObserver || !window.ResizeObserver) {
+        document.querySelectorAll('.wutm-pdf').forEach(root=>fallback(root));
+        return;
+    }
     const observer = new IntersectionObserver(entries => {
         for (const entry of entries) if (entry.isIntersecting) {
             observer.unobserve(entry.target);
-            start(entry.target).catch(()=>{entry.target.querySelector('.pdf-status').textContent='無法啟動閱讀器，請另開 PDF。';});
+            start(entry.target).catch(()=>fallback(entry.target));
         }
     },{rootMargin:'320px'});
     document.querySelectorAll('.wutm-pdf').forEach(root=>observer.observe(root));

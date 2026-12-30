@@ -1,0 +1,9 @@
+#wupdf-admin .wu-info-panel{background:#fff;border:1px solid #dfe2e7;border-radius:10px;padding:20px;margin:16px 0}
+#wupdf-admin .wupdf-fields{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+#wupdf-admin .wupdf-fields :is(input:not([type=checkbox]),select){display:block;width:100%;margin-top:6px}
+#wupdf-admin :is(table,iframe,canvas){margin-top:16px;max-width:100%}
+#wupdf-admin iframe{border:0;width:100%}
+#wupdf-admin pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#wupdf-admin td{vertical-align:middle;min-width:130px}
+#wupdf-admin [data-copy]{margin:4px}
+#wupdf-admin .page-numbers{display:inline-block;padding:8px}

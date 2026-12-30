@@ -355,7 +355,7 @@ final class WUTM_License_Manager {
         $next_check = (int) ($state['next_check_at'] ?? 0);
         $status_hint = $offline
             ? '授權伺服器暫時離線；既有功能在 24 小時寬限內可使用，外掛更新已暫停。'
-            : ($this->is_valid() ? '授權與外掛更新皆可正常使用。' : '請完成授權驗證，才能啟用新模組與取得外掛更新。');
+            : ($this->is_valid() ? '授權與外掛更新皆可正常使用。' : '請完成授權驗證，才能啟用新的進階模組與取得外掛更新。');
         ?>
         <section id="wutm-license" class="wutm-license-panel" aria-labelledby="wutm-license-title">
             <div class="wutm-license-heading"><div><span class="wutm-header-kicker">LICENSE &amp; UPDATES</span><h2 id="wutm-license-title">授權與更新</h2><p><?php echo esc_html($status_hint); ?></p></div><strong class="wutm-license-status <?php echo $offline ? 'is-warning' : ($this->is_valid() ? 'is-active' : 'is-inactive'); ?>"><?php echo esc_html($offline ? '暫時離線' : $this->status_label()); ?></strong></div>
@@ -399,7 +399,7 @@ final class WUTM_License_Manager {
             </div>
             <?php endif; ?>
             <?php wutm_render_toolbox_visibility(); ?>
-            <details class="wutm-license-details"><summary>授權驗證如何運作</summary><ul><li>每 72 小時在背景驗證一次，不影響一般前台請求。</li><li>網路失敗後每 8 小時重試一次，最多 3 次。</li><li>離線寬限為 24 小時；寬限期間既有功能繼續運作，但不提供外掛更新。</li><li>授權失效不會關閉已運作的模組，但不能啟用新模組或更新外掛。</li><li>HTTP／HTTPS、www 與尾斜線差異視為同一網站；搬移或複製網站會建立新的網站識別。</li></ul></details>
+            <details class="wutm-license-details"><summary>授權驗證如何運作</summary><ul><li>每 72 小時在背景驗證一次，不影響一般前台請求。</li><li>網路失敗後每 8 小時重試一次，最多 3 次。</li><li>離線寬限為 24 小時；寬限期間既有功能繼續運作，但不提供外掛更新。</li><li>授權失效不會關閉已運作的模組，但不能啟用新的進階模組或更新外掛。</li><li>HTTP／HTTPS、www 與尾斜線差異視為同一網站；搬移或複製網站會建立新的網站識別。</li></ul></details>
         </section>
         <?php
     }

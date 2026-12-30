@@ -38,6 +38,10 @@ final class WUTM_Disable_Emojis {
     }
 
     public static function disable(): void {
+        remove_action('embed_head', 'print_emoji_detection_script');
+        foreach (['wp_enqueue_scripts', 'admin_enqueue_scripts', 'enqueue_embed_scripts'] as $hook) {
+            remove_action($hook, 'wp_enqueue_emoji_styles');
+        }
         remove_action('wp_head', 'print_emoji_detection_script', 7);
         remove_action('admin_print_scripts', 'print_emoji_detection_script');
         remove_action('wp_print_styles', 'print_emoji_styles');
@@ -67,7 +71,7 @@ final class WUTM_Disable_Emojis {
     }
 
     public static function save(): void {
-        if (!current_user_can('manage_options')) {
+        if (!wutm_can_configure('disable-emojis')) {
             wp_die('權限不足。', 403);
         }
         check_admin_referer('wutm_disable_emojis_save');
@@ -77,7 +81,7 @@ final class WUTM_Disable_Emojis {
     }
 
     public static function page(): void {
-        if (!current_user_can('manage_options')) {
+        if (!wutm_can_configure('disable-emojis')) {
             wp_die('權限不足。', 403);
         }
         $enabled = self::is_enabled();

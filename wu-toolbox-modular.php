@@ -3,7 +3,7 @@
  * Plugin Name: Wu Toolbox Modular
  * Plugin URI: https://wumetax.com/
  * Description: Wu Toolbox 的按需載入模組化版本。每項功能獨立，只有啟用後才會載入。
- * Version: 4.6.10
+ * Version: 4.6.11
  * Author: Wumetax 末特數位科技
  * Author URI: https://wumetax.com/
  * License: GPL-2.0-or-later
@@ -14,7 +14,7 @@
 defined('ABSPATH') || exit;
 
 define('WUTM_FILE', __FILE__);
-define('WUTM_VERSION', '4.6.10');
+define('WUTM_VERSION', '4.6.11');
 define('WUTM_PATH', plugin_dir_path(__FILE__));
 define('WUTM_URL', plugin_dir_url(__FILE__));
 
@@ -88,6 +88,7 @@ require_once WUTM_PATH . 'core/sharing-overview.php';
 require_once WUTM_PATH . 'core/github-release-updater.php';
 
 register_activation_hook(__FILE__, function () {
+    wutm_initialize_install();
     add_option('wutm_activation_redirect', true, '', false);
     wutm_sync_transients_cleanup_schedule(wutm_is_enabled('transients-manager'));
     if (wutm_is_enabled('website-optimization')) wutm_invalidate_optimization_rewrites();
@@ -158,9 +159,9 @@ add_action('wp_ajax_wutm_toggle_module', function () {
             'message' => '請先啟用「' . (string) ($required['name'] ?? $requires_module) . '」。',
         ], 400);
     }
-    if ($enable && function_exists('wutm_license_is_valid') && !wutm_license_is_valid()) {
+    if ($enable && wutm_requires_license($module) && (!function_exists('wutm_license_is_valid') || !wutm_license_is_valid())) {
         wp_send_json_error([
-            'message' => '請先完成 Wu Toolbox 授權驗證，才能啟用新模組。',
+            'message' => '請先完成 Wu Toolbox 授權驗證，才能啟用新的進階模組。',
             'license_url' => admin_url('admin.php?page=wu-toolbox-modular#wutm-license'),
         ], 403);
     }

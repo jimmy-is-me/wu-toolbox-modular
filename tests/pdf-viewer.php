@@ -19,11 +19,21 @@ try {
     $check(str_contains($html,'pdf-open') && str_contains($html,'1200px') && !str_contains($html,'pdf-download'), 'Shortcode');
     $check(str_contains(do_blocks('<!-- wp:wumetax/pdf {"id":'.$id.'} /-->'),'pdf-download'), 'Block');
     $check(!str_contains(do_shortcode('[wutm_pdf id="'.$parent.'"]'), 'pdf-open'), 'Non-attachment');
+    $viewer = wp_insert_post(['post_type'=>'wutm_pdf_viewer','post_status'=>'publish','post_title'=>'PDF config',
+        'meta_input'=>['_wutm_pdf'=>['id'=>$id,'height'=>488,'title'=>'Managed','download'=>false]]]);
+    $fixed = '[wutm_pdf viewer_id="'.$viewer.'"]';
+    $managed = do_shortcode($fixed);
+    $check(str_contains($managed,'488px') && str_contains($managed,'Managed') && !str_contains($managed,'pdf-download'), 'Saved viewer');
+    update_post_meta($viewer,'_wutm_pdf',['id'=>$id,'title'=>'Updated']);
+    $check(str_contains(do_shortcode($fixed),'Updated'), 'Synchronized settings');
+    wp_delete_post($viewer,true);
+    $check(!str_contains(do_shortcode($fixed),'pdf-open') && get_post($id) && is_file($file['file']), 'Remove settings only');
     add_filter('wutm_pdf_public_attachment','__return_false');
     $check(!str_contains(do_shortcode($shortcode), 'pdf-open'), 'Access filter');
     WP_CLI::success('PDF visibility, shortcode and block passed.');
 } finally {
     remove_filter('wutm_pdf_public_attachment','__return_false');
+    if (!empty($viewer) && wutm_pdf_record($viewer)) wp_delete_post($viewer,true);
     wp_delete_attachment($id,true);
     wp_delete_post($parent,true);
 }
