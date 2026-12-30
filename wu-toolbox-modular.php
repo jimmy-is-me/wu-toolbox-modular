@@ -14,6 +14,7 @@
 defined('ABSPATH') || exit;
 
 define('WUTM_FILE', __FILE__);
+// Keep the plugin header and the WordPress update dialog changelog in sync with this version.
 define('WUTM_VERSION', '4.6.12');
 define('WUTM_PATH', plugin_dir_path(__FILE__));
 define('WUTM_URL', plugin_dir_url(__FILE__));
