@@ -48,6 +48,7 @@ function wutm_modules(): array {
         'contact-widgets' => ['name' => '浮動聯絡按鈕', 'description' => '設定聯絡方式與前台浮動按鈕，讓訪客快速聯繫你。儲存後可用手機測試連結。', 'group' => '前台介面', 'icon' => '💬'],
         'contact-form'=>['name'=>'聯絡表單','description'=>'建立聯絡表單，設定欄位、必填項與驗證。留言會儲存並寄出通知，需要在後台回覆可用「簡易留言板」。','group'=>'前台介面','icon'=>'信','settings_page'=>'wu-contact-form','related_pages'=>['edit.php?post_type=wu_entry']],
         'test-orders'=>['name'=>'測試訂單產生器','description'=>'依日期、狀態與數量建立有標記的測試訂單。預設不寄信、不扣庫存，測試後可清理。','group'=>'測試工具','icon'=>'測','requires'=>'woocommerce','settings_page'=>'wu-test-orders'],
+        'season-effects' => ['name' => '四季特效', 'description' => '加入櫻花、螢火蟲、落葉或飄雪。依季節或日期播放，可分裝置調整強度與排除頁面。', 'group' => '前台介面', 'icon' => '✳', 'settings_page' => 'wu-season-effects'],
         'custom-cursor' => ['name' => '自訂網站鼠標', 'description' => '自訂桌面版滑鼠圓環、中心點及互動顏色。可在預覽區測試按鈕與輸入欄位。', 'group' => '前台介面', 'icon' => '🖱️', 'settings_page' => 'wu-custom-cursor'],
         'page-transition' => ['name' => '頁面轉場動畫', 'description' => '設定站內換頁時的全螢幕動畫、品牌色及 Logo。同頁跳轉、外部連結與下載會略過動畫。', 'search_keywords' => 'WooCommerce AJAX', 'group' => '前台介面', 'icon' => '✨', 'settings_page' => 'wu-page-transition'],
         'translatepress' => ['name' => 'TranslatePress', 'description' => '安裝並啟用 TranslatePress，設定網站語言後即可開始翻譯網頁。', 'group' => '網站翻譯', 'icon' => '🌐', 'tag' => '第三方外掛', 'settings_page' => 'wu-translatepress'],

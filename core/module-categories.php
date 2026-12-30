@@ -5,7 +5,7 @@ defined('ABSPATH') || exit;
 function wutm_presentation_categories(): array {
     return [
         '後台介面與操作' => ['admin-bar-cleaner', 'admin-menu-editor', 'postbox-manager', 'classic-features', 'notice-center'],
-        '前台介面與互動' => ['marquee-announcements', 'contact-widgets', 'contact-form', 'custom-cursor', 'page-transition', 'timeline', 'homepage-popup', 'google-maps', 'simple-message-board'],
+        '前台介面與互動' => ['marquee-announcements', 'contact-widgets', 'contact-form', 'custom-cursor', 'season-effects', 'page-transition', 'timeline', 'homepage-popup', 'google-maps', 'simple-message-board'],
         '內容管理' => ['content-overview', 'gutenberg-manager', 'knowledge-base', 'content-duplicator', 'content-ordering', 'faq-shortcode', 'privacy-policy', 'refund-policy', 'post-optimization', 'revision-manager', 'disable-comments'],
         '媒體管理' => ['media-library-manager', 'auto-upload-images', 'default-featured-image', 'instant-images', 'clean-youtube-player', 'media-safe-cleaner', 'chunk-upload', 'media-sync', 'enhanced-downloader', 'media-encoder', 'pdf-viewer'],
         'SEO 與流量追蹤' => ['seo-core', '404-redirector', 'smart-301-redirects', 'visitor-tracking', 'advanced-tracking-manager'],
