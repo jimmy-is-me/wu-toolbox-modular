@@ -3,7 +3,7 @@ defined('ABSPATH') || exit;
 
 const WUTM_SEASONS = ['spring'=>'春季櫻花','summer'=>'夏季螢火蟲','autumn'=>'秋季落葉','winter'=>'冬季飄雪'];
 const WUTM_SEASON_DEVICES = ['desktop'=>'桌機','tablet'=>'平板','mobile'=>'手機'];
-const WUTM_SEASON_PARAMS = ['power'=>'強度 %','count'=>'數量','size'=>'大小 %','speed'=>'速度 %','opacity'=>'透明度 %','wind'=>'風力 %'];
+const WUTM_SEASON_PARAMS = ['power'=>'粒子密度 %','count'=>'基準數量','size'=>'粒子大小 %','speed'=>'飄動速度 %','opacity'=>'透明度 %','wind'=>'風力強度 %'];
 
 function wutm_season_settings($raw) {
     $raw = is_array($raw) ? $raw : [];
@@ -39,7 +39,7 @@ function wutm_season_load($options, $preview=false) {
     add_filter('script_loader_tag', static function ($tag,$handle) {
         return $handle==='wutm-seasons' ? str_replace('<script ', '<script data-cfasync="false" ', $tag) : $tag;
     }, 10, 2);
-    wp_enqueue_script('wutm-seasons',WUTM_URL.'modules/season-effects/seasons.js',[],WUTM_VERSION,true);
+    wp_enqueue_script('wutm-seasons',WUTM_URL.'modules/season-effects/seasons.js',[],WUTM_VERSION . '-' . filemtime(__DIR__.'/seasons.js'),true);
     wp_add_inline_script('wutm-seasons','window.wutmSeasons='.wp_json_encode($options).';','before');
 }
 

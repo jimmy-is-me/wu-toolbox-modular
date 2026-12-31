@@ -26,10 +26,12 @@ function wutm_season_page() {
             echo '</select>';
         } elseif ($type==='checkbox') {
             echo '<input type="hidden" name="'.$name.'" value="0"><input type="checkbox" name="'.$name.'" value="1" '.checked($v,true,false).'>';
-        } else {
+        } elseif ($type==='number') {
             $min = preg_match('/_(count|size|speed)$/',$key)?1:0;
-            $limits = $type==='number' ? ' min="'.$min.'" max="'.$max.'" style="width:90px"' : '';
-            echo '<input type="'.esc_attr($type).'" name="'.$name.'" value="'.esc_attr($v).'"'.$limits.'>';
+            echo '<input type="range" name="'.$name.'" min="'.$min.'" max="'.(int)$max.'" value="'.(int)$v.'">';
+            echo '<output>'.(int)$v.'</output>';
+        } else {
+            echo '<input type="'.esc_attr($type).'" name="'.$name.'" value="'.esc_attr($v).'">';
         }
         echo '</label>';
     };
@@ -47,19 +49,26 @@ function wutm_season_page() {
     $field('include','指定 ID（逗號分隔）','text');
     $field('exclude','排除 ID（優先）','text');
     $field('commerce','排除購物車、結帳及會員中心');
-    echo '<h3>裝置與強度</h3>';
+    echo '<h3>裝置與密度</h3>';
     foreach (WUTM_SEASON_DEVICES as $key=>$label) {
         $field($key,$label);
-        $field($key.'_power',$label.'強度 %','number',150);
+        $field($key.'_power',$label.'密度 %','number',150);
     }
     ?>
     </section>
     <section class="card" style="max-width:none">
     <h2>調整與即時預覽</h2>
-    <p>強度會調整粒子密度，手機另自動減量。每年重複只看月日，起日較晚即跨年。單次排程請填完整年份。</p>
+    <p>基準數量乘以季節與裝置密度，手機再自動減量。速度 100% 為原速，調整密度不影響速度。每年重複只看月日，起日較晚即跨年。單次排程請填完整年份。</p>
     <label>試看季節 <select id="ws-season"><?php foreach(WUTM_SEASONS as $key=>$label) echo '<option value="'.esc_attr($key).'" '.selected($key,$o['season'],false).'>'.esc_html($label).'</option>'; ?></select></label>
     <label><input type="checkbox" id="ws-dark" checked> 深色背景</label>
     <label><input type="checkbox" id="ws-phone"> 手機預覽</label>
+    <label>快捷預設 <select id="ws-preset">
+        <option value="soft">輕柔</option><option value="natural" selected>自然</option>
+        <option value="strong">明顯</option><option value="custom">自訂</option>
+    </select></label>
+    <p>套用預設只會調整試看季節的六個滑桿。調整滑桿即可自訂。</p>
+    <button type="button" class="button" id="ws-replay">重新播放</button>
+    <button type="button" class="button" id="ws-pause">暫停預覽</button>
     <canvas id="ws-canvas" aria-hidden="true" style="display:block;width:100%;height:260px;margin:14px auto;border-radius:10px"></canvas>
     <p id="ws-note" role="status"></p>
     <?php foreach(WUTM_SEASONS as $key=>$label): ?>

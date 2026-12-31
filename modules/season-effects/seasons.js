@@ -11,6 +11,8 @@ const ctx = canvas.getContext('2d');
 if (!ctx) return;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const random = Math.random, sin = Math.sin, cos = Math.cos;
+const interval=1000/30;
+let nextFrame, paused=false;
 let width,height,particles=[],frame,last,time=0,mode,settings,enabled;
 const shapes = [
  'M0 10 C-10 5 -8 -13 -1 -8 L0 -5 Q7 -14 7 -3 Q8 5 0 10',
@@ -39,7 +41,7 @@ function season() {
 function spawn(initial) {
     const z=random();
     return {x:random()*width,y:initial?random()*height:-35,z,depth:.35+z*z*1.05,
-        speed:.63+random()*.8,phase:random()*6.28,tilt:random()*2-1,vx:0,
+        speed:.72+random()*.56,phase:random()*6.28,tilt:random()*2-1,vx:0,
         type:1+Math.floor(random()*3),tone:Math.floor(random()*5)};
 }
 function light(radius,color,edge) {
@@ -49,13 +51,13 @@ function light(radius,color,edge) {
 }
 function paint(p,i,dt) {
     const q=time*p.speed+p.phase,flutter=q*(1.25+p.tilt*.46)+sin(q*.63),flip=sin(flutter);
-    const gust=9+14*sin(time*.49+p.y*.002)+8*sin(time*.83+p.phase*.22);
+    const gust=6+13*sin(time*.49+p.y*.002)+7*sin(time*.83+p.phase*.4);
     const fly=mode===1,snow=mode===3;
-    const drift=fly?18*cos(q*.76+sin(q*.41))+gust*.22*settings.wind:
-        gust*settings.wind*(snow ? .66 : 1)+(snow?6:32)*cos(flutter);
-    p.vx+=(drift-p.vx)*dt*3;
+    const drift=fly?16*cos(q*.76+sin(q*.41)+p.tilt)+gust*.22*settings.wind:
+        gust*settings.wind*(snow ? .48 : 1)+[19,0,36,6][mode]*cos(flutter);
+    p.vx+=(drift-p.vx)*(1-Math.exp(-3*dt));
     p.x+=p.vx*p.depth*dt;
-    p.y+=dt*(fly?14*sin(q*.87+sin(q*.37)+p.phase):[52,0,64,43][mode]*p.speed*p.depth*(1+.15*flip));
+    p.y+=dt*(fly?14*sin(q*.87+sin(q*.37)+p.phase):[48,0,62,48][mode]*p.speed*p.depth*(1+.15*flip));
     if(p.x>width+40)p.x=-40;
     if(p.x< -40)p.x=width+40;
     if(fly) p.y=(p.y+height+60)%(height+40)-20;
@@ -64,17 +66,17 @@ function paint(p,i,dt) {
     ctx.translate(p.x,p.y);
     const scale=p.depth*settings.size;
     ctx.scale(scale,scale);
-    ctx.globalAlpha=settings.opacity*(.34+.65*p.z);
+    ctx.globalAlpha=settings.opacity*(.36+.6*p.z+.04*sin(q));
     if(fly){
-        const pulse=Math.max(0,cos(q*1.86+sin(q*.71)*1.15+p.phase))**2;
+        const pulse=Math.max(0,cos(q*1.42+sin(q*.71)*.86+p.phase))**2;
         ctx.globalAlpha=settings.opacity*(.05+.95*pulse);
         light(14+pulse*5,'#c7e34d99','#c2de4600');
         light(5,'#e7ff74','#b3d52a00');
         light(2,'#fffec3','#fbff8f55');
     } else if(snow){
-        light(4.8,'#91a7bd88','#91a7bd00');
-        light(2.4+p.speed,'#ffffff','#ffffff00');
-        if(p.z<.83){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,1.15,0,6.29);ctx.fill();}
+        light(3.1,'#8596ac99','#8596ac00');
+        light(1.6+p.speed,'#ffffff','#ffffff00');
+        if(p.z<.9){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,1.2,0,6.29);ctx.fill();}
     } else {
         const leaf=mode===2;
         ctx.rotate(p.tilt*3+.9*flip+.44*sin(q*.51)+q*p.tilt*.66);
@@ -88,19 +90,27 @@ function paint(p,i,dt) {
     }
     ctx.restore();
 }
-function tick(now) {
-    frame=requestAnimationFrame(tick);
-    const elapsed=now-last;
-    if(elapsed<33) return;
-    last=now;
-    const dt=Math.min(.06,elapsed)/1000*settings.speed;
+function draw(dt) {
     time+=dt;
     ctx.clearRect(0,0,width,height);
     particles.forEach((p,i)=>paint(p,i,dt));
 }
+function tick(now) {
+    frame=requestAnimationFrame(tick);
+    if(now+0.1<nextFrame) return;
+    // Keep the 30 Hz deadline separate from the actual elapsed time.
+    nextFrame+=interval;
+    if(nextFrame<=now) nextFrame=now+interval;
+    const elapsed=now-last;
+    last=now;
+    const dt = Math.min(0.06, elapsed / 1000) * settings.speed;
+    draw(dt);
+}
 function refresh(){
     cancelAnimationFrame(frame);
+    if(document.hidden) return;
     const k=season();
+    const previous=mode, oldWidth=width, oldHeight=height;
     mode=seasons.indexOf(k);
     if(form){
         canvas.style.background=get('dark').checked?'#18212b':'#f7f7f7';
@@ -127,26 +137,61 @@ function refresh(){
     const value=name=>Number(o[k+'_'+name])/100;
     settings={size:value('size')*(mobile ? .8 : 1),speed:value('speed'),wind:value('wind'),opacity:value('opacity')};
     const count=Math.min(mobile?65:220,Math.round(o[k+'_count']*value('power')*o[device+'_power']/100*(mobile ? .44 : 1)));
-    particles=Array.from({length:count},()=>spawn(true));
-    last=performance.now();frame=requestAnimationFrame(tick);
+    if(previous!==mode || !oldWidth || !oldHeight) particles=[];
+    else if(width!==oldWidth || height!==oldHeight) {
+        for(const p of particles){
+            p.x*=width/oldWidth;
+            p.y*=height/oldHeight;
+        }
+    }
+    particles.length=Math.min(particles.length,count);
+    while(particles.length<count) particles.push(spawn(true));
+    draw(0);
+    last=performance.now();
+    nextFrame=last+interval;
+    if(!paused && count && settings.opacity) frame=requestAnimationFrame(tick);
 }
 if(form){
     const fields=[...form.querySelectorAll('[name^="season_options"]:not([type=hidden])')];
+    const presets={
+        soft:{power:60,size:85,speed:70,wind:60,opacity:65},
+        natural:{power:100,size:100,speed:100,wind:100,opacity:85},
+        strong:{power:145,size:120,speed:125,wind:130,opacity:95}
+    };
+    function values(name){
+        const k=get('season').value+'_';
+        return Object.entries({...presets[name],count:o.defaults[k+'count']})
+            .map(([suffix,v])=>[k+suffix,v]);
+    }
     function update(reset){
         for(const el of fields){
             const key=el.name.slice(15,-1);
             if(reset){
                 if(el.type==='checkbox')el.checked=o.defaults[key];else el.value=o.defaults[key];
             }
-            o[key]=el.type==='checkbox'?el.checked:el.type==='number'?Math.max(+el.min,Math.min(+el.max,+el.value)):el.value;
+            o[key]=el.type==='checkbox'?el.checked:el.type==='range'?Math.max(+el.min,Math.min(+el.max,+el.value)):el.value;
+            if(el.type==='range') el.nextElementSibling.value=el.value;
         }
+        get('preset').value=Object.keys(presets).find(name=>values(name).every(([key,v])=>o[key]===v)) || 'custom';
         refresh();
     }
+    function playback(stop){
+        paused=stop;
+        get('pause').textContent=paused?'繼續預覽':'暫停預覽';
+        refresh();
+    }
+    get('pause').onclick=()=>playback(!paused);
+    get('replay').onclick=()=>{particles=[];time=0;playback(false);};
     form.addEventListener('input',e=>{
+        if(e.target===get('preset')){
+            if(e.target.value==='custom') return;
+            for(const [key,v] of values(e.target.value)) form.elements['season_options['+key+']'].value=v;
+        }
         if(e.target.name==='season_options[season]')get('season').value=e.target.value;
         update(false);
     });
-    get('reset').onclick=()=>{get('season').value=o.defaults.season;get('phone').checked=false;get('dark').checked=true;update(true);};
+    get('reset').onclick=()=>{get('season').value=o.defaults.season;get('phone').checked=false;get('dark').checked=true;paused=false;get('pause').textContent='暫停預覽';update(true);};
+    update(false);
 }else if(o.mode!=='manual'){
     setInterval(()=>{if(!document.hidden&&seasons.indexOf(season())!==mode)refresh();},60000);
 }
@@ -154,5 +199,5 @@ let timer;
 window.addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(refresh,180);});
 document.addEventListener('visibilitychange',refresh);
 motion.addEventListener('change',refresh);
-refresh();
+if(!form) refresh();
 })();
